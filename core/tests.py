@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from core.geo import GeocodeError
-from core.models import House, Ownership, Person, Premise, RegistrationRequest
+from core.models import House, Ownership, Person, PortalSettings, Premise, RegistrationRequest
 from meters.models import Meter, Reading
 from meters.services import meter_history, summarize_history
 
@@ -48,6 +48,22 @@ class HomePageTests(TestCase):
         self.assertContains(response, "112")
         self.assertContains(response, "41-20-52")
         self.assertContains(response, "41-20-99")
+
+    def test_home_passes_yandex_key(self):
+        House.objects.create(address="ул. Садовая, 52", latitude="57.9", longitude="59.99")
+        PortalSettings.objects.create(yandex_maps_api_key="test-key-123")
+
+        response = self.client.get(reverse("home"))
+
+        self.assertEqual(response.context["yandex_key"], "test-key-123")
+        self.assertContains(response, "api-maps.yandex.ru")
+
+    def test_yandex_key_empty_by_default(self):
+        House.objects.create(address="ул. Садовая, 52", latitude="57.9", longitude="59.99")
+
+        response = self.client.get(reverse("home"))
+
+        self.assertEqual(response.context["yandex_key"], "")
 
 
 class PhoneLoginTests(TestCase):

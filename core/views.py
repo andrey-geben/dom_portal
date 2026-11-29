@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from core.forms import PhoneLoginForm, RegistrationForm
 from core.geo import GeocodeError, geocode
-from core.models import House, Person, Premise, RegistrationRequest, normalize_phone
+from core.models import House, Person, PortalSettings, Premise, RegistrationRequest, normalize_phone
 from core.services import (
     RegistrationError,
     approve_registration,
@@ -49,7 +49,12 @@ def home(request):
     return render(
         request,
         "core/home.html",
-        {"houses": houses, "markers": markers, "house": houses[0] if houses else None},
+        {
+            "houses": houses,
+            "markers": markers,
+            "house": houses[0] if houses else None,
+            "yandex_key": PortalSettings.get().yandex_maps_api_key,
+        },
     )
 
 

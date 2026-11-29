@@ -135,46 +135,120 @@
 <script>
   (function () {
     const data = JSON.parse(document.getElementById("markers-data").textContent);
-    if (!data.length || !window.L) return;
-    const map = L.map("map", { scrollWheelZoom: false, attributionControl: true });
-    map.attributionControl.setPrefix(false);
+    const container = document.getElementById("map");
+    const yandexKey = "{{ yandex_key|escapejs }}";
+    let started = false;
 
-    const esri = L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-      {
-        maxZoom: 19,
-        attribution:
-          'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+    function initLeaflet() {
+      if (started) return;
+      started = true;
+      container.innerHTML = "";
+      if (!window.L) {
+        container.innerHTML = '<div class="map-failed">Карта недоступна — нет связи с сервисом карт.</div>';
+        return;
       }
-    ).addTo(map);
 
-    let fallbackUsed = false;
-    esri.on("tileerror", function () {
-      if (fallbackUsed) return;
-      fallbackUsed = true;
-      map.removeLayer(esri);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      const map = L.map(container, { scrollWheelZoom: false });
+      map.attributionControl.setPrefix(false);
+
+      const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "&copy; OpenStreetMap contributors"
       }).addTo(map);
-    });
 
-    const points = [];
-    data.forEach(function (house) {
-      const marker = L.marker([house.lat, house.lon]).addTo(map);
-      marker.bindPopup(
-        '<b>' + house.title + '</b><br>' + house.city +
-        '<br>' + house.floors + ' эт. · ' + house.apartments + ' кв.' +
-        '<br><a href="/house/' + house.id + '/">Открыть паспорт →</a>'
-      );
-      points.push([house.lat, house.lon]);
-    });
+      let fallbackUsed = false;
+      osm.on("tileerror", function () {
+        if (fallbackUsed) return;
+        fallbackUsed = true;
+        map.removeLayer(osm);
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+          {
+            maxZoom: 19,
+            attribution:
+              'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+          }
+        ).addTo(map);
+      });
 
-    if (points.length === 1) {
-      map.setView(points[0], 17);
-    } else {
-      map.fitBounds(points, { padding: [40, 40] });
+      const points = [];
+      data.forEach(function (house) {
+        const marker = L.marker([house.lat, house.lon]).addTo(map);
+        marker.bindPopup(
+          '<b>' + house.title + '</b><br>' + house.city +
+          '<br>' + house.floors + ' эт. · ' + house.apartments + ' кв.' +
+          '<br><a href="/house/' + house.id + '/">Открыть паспорт →</a>'
+        );
+        points.push([house.lat, house.lon]);
+      });
+
+      if (points.length === 1) {
+        map.setView(points[0], 17);
+      } else {
+        map.fitBounds(points, { padding: [40, 40] });
+      }
     }
+
+    function initYandex() {
+      if (started) return;
+      started = true;
+
+      const center = data.length ? [data[0].lat, data[0].lon] : [57.9, 59.99];
+      const map = new ymaps.Map(container, {
+        center: center,
+        zoom: data.length === 1 ? 17 : 12,
+        controls: ["zoomControl", "fullscreenControl"]
+      }, { suppressMapOpenBlock: true });
+
+      const collection = new ymaps.GeoObjectCollection();
+      data.forEach(function (house) {
+        collection.add(new ymaps.Placemark([house.lat, house.lon], {
+          hintContent: house.title,
+          balloonContentHeader: house.title,
+          balloonContentBody: house.city + "<br>" + house.floors + " эт. · " + house.apartments + " кв.",
+          balloonContentFooter: '<a href="/house/' + house.id + '/">Открыть паспорт →</a>'
+        }, { preset: "islands#blueDotIcon" }));
+      });
+      map.geoObjects.add(collection);
+
+      if (data.length > 1) {
+        map.setBounds(collection.getBounds(), { checkZoomRange: true, zoomMargin: 40 });
+      }
+    }
+
+    if (!data.length) return;
+
+    if (!yandexKey) {
+      initLeaflet();
+      return;
+    }
+
+    const timer = setTimeout(function () {
+      if (!window.ymaps) initLeaflet();
+    }, 5000);
+
+    const script = document.createElement("script");
+    script.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(yandexKey) + "&lang=ru_RU";
+    script.onload = function () {
+      clearTimeout(timer);
+      try {
+        ymaps.ready(function () {
+          try {
+            initYandex();
+          } catch (error) {
+            started = false;
+            initLeaflet();
+          }
+        });
+      } catch (error) {
+        initLeaflet();
+      }
+    };
+    script.onerror = function () {
+      clearTimeout(timer);
+      initLeaflet();
+    };
+    document.head.appendChild(script);
   })();
 </script>
 {% endif %}

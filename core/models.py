@@ -107,6 +107,34 @@ class VhsConnection(models.Model):
         return bool(self.is_enabled and self.streamer_url and self.api_key)
 
 
+class PortalSettings(models.Model):
+    """Единые настройки портала, редактируются в админке."""
+
+    yandex_maps_api_key = models.CharField(
+        "API-ключ Яндекс.Карт",
+        max_length=200,
+        blank=True,
+        help_text="Ключ JavaScript API. Без ключа карта работает на OpenStreetMap.",
+    )
+    updated_at = models.DateTimeField("обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "настройки портала"
+        verbose_name_plural = "настройки портала"
+
+    def __str__(self) -> str:
+        return "Настройки портала"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get(cls) -> "PortalSettings":
+        settings_obj, _ = cls.objects.get_or_create(pk=1)
+        return settings_obj
+
+
 class Premise(models.Model):
     """Помещение: квартира, нежилое, машиноместо, кладовая."""
 

@@ -1,6 +1,27 @@
 from django.contrib import admin
 
-from .models import House, Ownership, Person, Premise, RegistrationRequest, VhsConnection
+from .models import (
+    House,
+    Ownership,
+    Person,
+    PortalSettings,
+    Premise,
+    RegistrationRequest,
+    VhsConnection,
+)
+
+
+@admin.register(PortalSettings)
+class PortalSettingsAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "yandex_maps_api_key", "updated_at")
+    readonly_fields = ("updated_at",)
+    fields = ("yandex_maps_api_key", "updated_at")
+
+    def has_add_permission(self, request):
+        return not PortalSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class OwnershipInline(admin.TabularInline):
