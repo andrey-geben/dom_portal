@@ -14,9 +14,11 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
-    "django.contrib.staticfiles",
+    # Локальные приложения идут до staticfiles: иначе его runserver
+    # перекрывает наш и сервер снова слушает 8000 (порт занят BuildDoc).
     "core",
     "meters",
+    "django.contrib.staticfiles",
 ]
 
 MIDDLEWARE = [

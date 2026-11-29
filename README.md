@@ -20,8 +20,11 @@ python manage.py runserver
 
 Открыть:
 
-- сайт — http://127.0.0.1:8000/
-- админка — http://127.0.0.1:8000/admin/
+- сайт — http://127.0.0.1:7900/
+- админка — http://127.0.0.1:7900/admin/
+
+Порт 7900 задан по умолчанию в `core/management/commands/runserver.py`
+(8000 занят BuildDoc). Если нужен другой — `python manage.py runserver 8100`.
 
 ## Структура
 
