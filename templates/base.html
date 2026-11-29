@@ -15,7 +15,7 @@
     <a href="{% url 'my_meters' %}">Показания</a>
     <a href="{% url 'my_tickets' %}">Заявки</a>
     <a href="#" title="Следующий этап">Осмотры</a>
-    <a href="#" title="Следующий этап">Отчёты</a>
+    <a href="{% url 'public_report' %}">Отчёты</a>
     <a href="#" title="Следующий этап">Камеры</a>
     {% if user.is_staff %}<a href="{% url 'desk' %}">Правление</a>{% endif %}
   </nav>

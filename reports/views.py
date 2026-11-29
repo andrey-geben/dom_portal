@@ -17,3 +17,16 @@ def desk_report(request):
         "reports/desk_report.html",
         {"report": report, "house": house, "month_value": f"{end:%Y-%m}"},
     )
+
+
+def public_report(request):
+    """Отчёт для жителей: только сводные цифры, без имён и подрядчиков."""
+    house = House.objects.first()
+    start, end = month_bounds(request.GET.get("month"))
+    report = build_report(house, start, end) if house else None
+
+    return render(
+        request,
+        "reports/public_report.html",
+        {"report": report, "house": house, "month_value": f"{end:%Y-%m}"},
+    )

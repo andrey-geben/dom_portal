@@ -30,6 +30,7 @@ urlpatterns = [
     path("desk/defects/new/", inspection_views.create_defect, name="create_defect"),
     path("desk/defects/<int:pk>/", inspection_views.desk_defect, name="desk_defect"),
     path("desk/reports/", report_views.desk_report, name="desk_report"),
+    path("report/", report_views.public_report, name="public_report"),
     path("verification/", meter_views.verification, name="verification"),
     path("export/", meter_views.export_page, name="export_page"),
     path("export/readings.xlsx", meter_views.export_readings, name="export_readings"),

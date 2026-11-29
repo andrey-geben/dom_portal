@@ -1,8 +1,9 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from core.models import House
+from core.models import House, Person, Premise
 from reports.services import build_report, month_bounds
+from tickets.models import Ticket
 
 
 class ReportBoundsTests(TestCase):
@@ -33,3 +34,26 @@ class ReportBuildTests(TestCase):
     def test_url_requires_staff(self):
         response = self.client.get(reverse("desk_report"))
         self.assertEqual(response.status_code, 302)
+
+
+class PublicReportTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52", management="ТСЖ «На садовой»")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+        self.person = Person.objects.create(full_name="Секретов С. С.", phone="+7 900 000-00-11")
+        Ticket.objects.create(
+            house=self.house, premise=self.premise, author=self.person, title="Течёт кран"
+        )
+
+    def test_public_page_opens_without_login(self):
+        response = self.client.get(reverse("public_report"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Отчёт о работе дома")
+        self.assertContains(response, "ул. Садовая, 52")
+
+    def test_public_page_hides_personal_data(self):
+        response = self.client.get(reverse("public_report"))
+
+        self.assertNotContains(response, "Секретов")
+        self.assertNotContains(response, "+7 900")

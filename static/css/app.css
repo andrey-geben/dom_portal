@@ -325,6 +325,8 @@ table.meters .muted { font-size: 11.5px; }
 .report-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 6px; }
 .report-table th, .report-table td { border: 1px solid #c9d4e2; padding: 6px 8px; text-align: left; }
 .report-table th { background: #eef2f7; font-size: 11.5px; }
+.report-foot { margin-top: 22px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+.side-note-btn { margin: 12px 0 0; display: inline-block; }
 
 @media print {
   .topbar, .footer, .no-print { display: none !important; }
