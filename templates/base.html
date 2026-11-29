@@ -18,6 +18,7 @@
     <a href="#" title="Следующий этап">Отчёты</a>
     <a href="#" title="Следующий этап">Камеры</a>
     {% if user.is_staff %}<a href="{% url 'verification' %}">Поверки</a>{% endif %}
+    {% if user.is_staff %}<a href="{% url 'registrations' %}">Регистрации</a>{% endif %}
   </nav>
   <div class="topbar-user">
     {% if user.is_authenticated %}

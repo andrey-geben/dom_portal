@@ -7,6 +7,8 @@ from meters import views as meter_views
 urlpatterns = [
     path("", core_views.home, name="home"),
     path("login/", core_views.login_view, name="login"),
+    path("register/", core_views.register, name="register"),
+    path("registrations/", core_views.registrations, name="registrations"),
     path("logout/", core_views.logout_view, name="logout"),
     path("my/", core_views.my_meters, name="my_meters"),
     path("my/reading/", core_views.submit_reading, name="submit_reading"),

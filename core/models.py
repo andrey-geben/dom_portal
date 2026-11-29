@@ -130,3 +130,43 @@ class Ownership(models.Model):
 
     def __str__(self) -> str:
         return f"{self.person} — {self.premise}"
+
+
+class RegistrationRequest(models.Model):
+    """Заявка жителя на регистрацию в системе — требует подтверждения правления."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "На проверке"
+        APPROVED = "approved", "Одобрена"
+        REJECTED = "rejected", "Отклонена"
+
+    full_name = models.CharField("ФИО", max_length=150)
+    phone = models.CharField("телефон", max_length=20)
+    phone_normalized = models.CharField("телефон (нормализованный)", max_length=16, blank=True, db_index=True)
+    email = models.EmailField("email", blank=True)
+    premise_number = models.CharField("номер помещения", max_length=20)
+    comment = models.CharField("комментарий", max_length=200, blank=True)
+    status = models.CharField("статус", max_length=20, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField("подана", auto_now_add=True)
+    reviewed_at = models.DateTimeField("рассмотрена", null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_registrations",
+        verbose_name="рассмотрел",
+    )
+    decision_comment = models.CharField("комментарий решения", max_length=200, blank=True)
+
+    class Meta:
+        verbose_name = "заявка на регистрацию"
+        verbose_name_plural = "заявки на регистрацию"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.full_name} · кв. {self.premise_number} · {self.get_status_display()}"
+
+    def save(self, *args, **kwargs):
+        self.phone_normalized = normalize_phone(self.phone)
+        super().save(*args, **kwargs)

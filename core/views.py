@@ -3,14 +3,16 @@ from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from core.forms import PhoneLoginForm
-from core.models import House, Person, Premise, normalize_phone
+from core.forms import PhoneLoginForm, RegistrationForm
+from core.models import House, Person, Premise, RegistrationRequest, normalize_phone
+from core.services import RegistrationError, approve_registration, notify_staff, reject_registration
 from meters.models import Meter, Reading
 
 
@@ -49,6 +51,56 @@ def login_view(request):
 def logout_view(request):
     logout(request)
     return redirect("home")
+
+
+def register(request):
+    if request.user.is_authenticated:
+        return redirect("my_meters")
+
+    form = RegistrationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        registration = form.save()
+        notify_staff(registration)
+        messages.success(
+            request,
+            "Заявка отправлена. Правление проверит данные и подтвердит регистрацию — после этого "
+            "вы сможете войти по номеру телефона.",
+        )
+        return redirect("login")
+
+    return render(request, "core/register.html", {"form": form, "house": House.objects.first()})
+
+
+@staff_member_required
+def registrations(request):
+    if request.method == "POST":
+        registration = get_object_or_404(RegistrationRequest, pk=request.POST.get("id"))
+        action = request.POST.get("action")
+        try:
+            if action == "approve":
+                approve_registration(registration, request.user)
+                messages.success(
+                    request,
+                    f"Заявка {registration.full_name} одобрена — житель может войти по телефону.",
+                )
+            elif action == "reject":
+                reject_registration(registration, request.user, request.POST.get("comment", ""))
+                messages.success(request, f"Заявка {registration.full_name} отклонена.")
+        except RegistrationError as exc:
+            messages.error(request, str(exc))
+        return redirect("registrations")
+
+    pending = RegistrationRequest.objects.filter(status=RegistrationRequest.Status.PENDING).order_by("created_at")
+    history = (
+        RegistrationRequest.objects.exclude(status=RegistrationRequest.Status.PENDING)
+        .select_related("reviewed_by")
+        .order_by("-reviewed_at")[:20]
+    )
+    return render(
+        request,
+        "core/registrations.html",
+        {"pending": pending, "history": history, "house": House.objects.first()},
+    )
 
 
 def _person_premises(user):

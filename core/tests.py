@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from core.models import House, Ownership, Person, Premise
+from core.models import House, Ownership, Person, Premise, RegistrationRequest
 from meters.models import Meter, Reading
 
 
@@ -88,3 +88,81 @@ class ReadingSubmitTests(TestCase):
         response = self.client.post(reverse("submit_reading"), {"meter": other_meter.pk, "value": "10"})
 
         self.assertEqual(response.status_code, 403)
+
+
+class RegistrationTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="42", area=40)
+        self.staff = get_user_model().objects.create_user(username="staff", password="x", is_staff=True)
+
+    def payload(self, **kwargs):
+        data = {
+            "full_name": "Новиков Н. Н.",
+            "phone": "+7 900 000-00-42",
+            "email": "novikov@example.ru",
+            "premise_number": "42",
+            "comment": "",
+            "consent": "on",
+        }
+        data.update(kwargs)
+        return data
+
+    def test_register_creates_pending_request_only(self):
+        response = self.client.post(reverse("register"), self.payload())
+
+        self.assertRedirects(response, reverse("login"))
+        registration = RegistrationRequest.objects.get()
+        self.assertEqual(registration.status, RegistrationRequest.Status.PENDING)
+        self.assertFalse(Person.objects.filter(phone_normalized="+79000000042").exists())
+
+    def test_unknown_premise_rejected(self):
+        response = self.client.post(reverse("register"), self.payload(premise_number="999"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "не найдена")
+        self.assertEqual(RegistrationRequest.objects.count(), 0)
+
+    def test_consent_required(self):
+        data = self.payload()
+        data.pop("consent")
+        response = self.client.post(reverse("register"), data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(RegistrationRequest.objects.count(), 0)
+
+    def test_staff_page_requires_staff(self):
+        response = self.client.get(reverse("registrations"))
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_approve_creates_person_and_allows_login(self):
+        registration = RegistrationRequest.objects.create(
+            full_name="Новиков Н. Н.", phone="+7 900 000-00-42", premise_number="42"
+        )
+        self.client.force_login(self.staff)
+
+        response = self.client.post(reverse("registrations"), {"id": registration.pk, "action": "approve"})
+
+        self.assertRedirects(response, reverse("registrations"))
+        registration.refresh_from_db()
+        self.assertEqual(registration.status, RegistrationRequest.Status.APPROVED)
+        person = Person.objects.get(phone_normalized="+79000000042")
+        self.assertIsNotNone(person.user)
+        self.assertTrue(Ownership.objects.filter(premise=self.premise, person=person).exists())
+
+        self.client.logout()
+        login_response = self.client.post(reverse("login"), {"phone": "+7 900 000-00-42"})
+        self.assertRedirects(login_response, reverse("my_meters"))
+
+    def test_reject_creates_nothing(self):
+        registration = RegistrationRequest.objects.create(
+            full_name="Новиков Н. Н.", phone="+7 900 000-00-42", premise_number="42"
+        )
+        self.client.force_login(self.staff)
+
+        self.client.post(reverse("registrations"), {"id": registration.pk, "action": "reject"})
+
+        registration.refresh_from_db()
+        self.assertEqual(registration.status, RegistrationRequest.Status.REJECTED)
+        self.assertFalse(Person.objects.filter(phone_normalized="+79000000042").exists())

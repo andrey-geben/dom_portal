@@ -4,7 +4,7 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
-from core.models import House, Ownership, Person, Premise
+from core.models import House, Ownership, Person, Premise, RegistrationRequest
 from meters.models import Meter, Reading
 
 
@@ -94,4 +94,25 @@ class Command(BaseCommand):
             )
             readings += int(was_created)
         self.stdout.write(f"Показаний создано: {readings}")
+
+        demo_requests = [
+            ("Новиков Николай Николаевич", "+7 900 000-00-42", "novikov@example.ru", "42", "Собственник с 2024 года"),
+            ("Кузнецова Анна Сергеевна", "+7 900 000-00-73", "kuznecova@example.ru", "73", ""),
+        ]
+        requests_created = 0
+        for full_name, phone, email, number, comment in demo_requests:
+            _, was_created = RegistrationRequest.objects.get_or_create(
+                phone_normalized="+7" + "".join(ch for ch in phone if ch.isdigit())[-10:],
+                status=RegistrationRequest.Status.PENDING,
+                defaults=dict(
+                    full_name=full_name,
+                    phone=phone,
+                    email=email,
+                    premise_number=number,
+                    comment=comment,
+                ),
+            )
+            requests_created += int(was_created)
+        self.stdout.write(f"Заявок на регистрацию: {requests_created}")
+
         self.stdout.write(self.style.SUCCESS("Готово."))

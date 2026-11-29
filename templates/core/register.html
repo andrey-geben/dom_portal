@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Заявка на регистрацию · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="auth auth-wide">
+  <h1>Заявка на регистрацию</h1>
+  <p class="auth-sub">
+    Заполните данные — правление проверит их и подтвердит доступ.
+    После подтверждения вход выполняется по номеру телефона.
+  </p>
+
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+
+    {% for field in form %}
+      {% if field.name == "consent" %}
+        <label class="consent">{{ field }} <span>{{ field.label }}</span></label>
+      {% else %}
+        <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+      {% endif %}
+      {% if field.errors %}<div class="error">{{ field.errors.0 }}</div>{% endif %}
+    {% endfor %}
+
+    <button class="btn btn-wide" type="submit">Отправить заявку</button>
+  </form>
+
+  <p class="auth-hint">
+    Уже зарегистрированы? <a href="{% url 'login' %}">Войти по телефону</a>.
+    Если заявку отклонили — обратитесь в правление.
+  </p>
+</section>
+{% endblock %}

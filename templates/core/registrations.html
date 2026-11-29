@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Заявки на регистрацию · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow">ПРАВЛЕНИЕ · РЕГИСТРАЦИЯ</div>
+    <h1>Заявки на регистрацию</h1>
+  </div>
+  <div class="head-note">На проверке: <b>{{ pending|length }}</b></div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+{% if pending %}
+<div class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>ФИО</th>
+        <th>Телефон</th>
+        <th>Помещение</th>
+        <th>Подана</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in pending %}
+      <tr>
+        <td>
+          <b>{{ item.full_name }}</b>
+          {% if item.comment %}<div class="muted">{{ item.comment }}</div>{% endif %}
+        </td>
+        <td>
+          {{ item.phone }}
+          <div class="muted">{{ item.email|default:"email не указан" }}</div>
+        </td>
+        <td><b>кв. {{ item.premise_number }}</b></td>
+        <td>{{ item.created_at|date:"d.m.Y H:i" }}</td>
+        <td>
+          <form method="post" class="reading-form">
+            {% csrf_token %}
+            <input type="hidden" name="id" value="{{ item.id }}">
+            <button class="btn btn-small" type="submit" name="action" value="approve">Одобрить</button>
+            <button class="btn btn-small btn-ghost" type="submit" name="action" value="reject">Отклонить</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty">
+  <h1>Новых заявок нет</h1>
+  <p>Когда житель заполнит форму регистрации, заявка появится здесь.</p>
+</section>
+{% endif %}
+
+{% if history %}
+<section class="group">
+  <div class="group-head">
+    <h2>Рассмотренные</h2>
+    <span class="group-hint">последние 20</span>
+  </div>
+  <div class="table-card">
+    <table class="meters">
+      <thead>
+        <tr>
+          <th>ФИО</th>
+          <th>Помещение</th>
+          <th>Статус</th>
+          <th>Рассмотрел</th>
+          <th>Когда</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td>{{ item.full_name }}<div class="muted">{{ item.phone }}</div></td>
+          <td>кв. {{ item.premise_number }}</td>
+          <td>
+            <span class="state {% if item.status == 'approved' %}state-ok{% else %}state-expired{% endif %}">
+              {{ item.get_status_display }}
+            </span>
+          </td>
+          <td>{{ item.reviewed_by.get_full_name|default:item.reviewed_by.username|default:"—" }}</td>
+          <td>{{ item.reviewed_at|date:"d.m.Y H:i"|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="hint-card">
+  <b>Что происходит при одобрении.</b> Создаётся человек, учётная запись с логином по номеру телефона
+  и право собственности на указанное помещение. Житель сразу может войти и подать показания.
+  Если телефон уже есть в системе, повторная учётная запись не создаётся.
+</section>
+{% endblock %}
