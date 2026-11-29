@@ -239,6 +239,26 @@ class MeterHistoryTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
 
+class AboutPageTests(TestCase):
+    def test_about_opens_for_anonymous(self):
+        response = self.client.get(reverse("about"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Дом-Портал")
+        self.assertContains(response, "Что умеет портал")
+
+    def test_setup_section_only_for_staff(self):
+        response = self.client.get(reverse("about"))
+        self.assertNotContains(response, "Подключение VHS")
+
+        staff = get_user_model().objects.create_user(username="about_staff", password="x", is_staff=True)
+        self.client.force_login(staff)
+        response = self.client.get(reverse("about"))
+
+        self.assertContains(response, "Подключение VHS")
+        self.assertContains(response, "send_inspection_reminders")
+
+
 class HouseMapTests(TestCase):
     def setUp(self):
         self.staff = get_user_model().objects.create_user(username="map_staff", password="x", is_staff=True)

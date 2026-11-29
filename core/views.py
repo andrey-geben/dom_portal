@@ -49,6 +49,10 @@ def home(request):
     return render(request, "core/home.html", {"houses": houses, "markers": markers})
 
 
+def about(request):
+    return render(request, "core/about.html", {"house": House.objects.first()})
+
+
 def house_detail(request, pk):
     house = get_object_or_404(House, pk=pk)
     premises = house.premises.all()
