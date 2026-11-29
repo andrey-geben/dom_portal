@@ -24,6 +24,12 @@
     <p class="muted">Просроченные и истекающие в 60 дней. Отсюда же уходит рассылка собственникам.</p>
   </a>
 
+  <a class="card card-link" href="/admin/tickets/ticket/">
+    <div class="card-num">{{ open_tickets }}</div>
+    <h3>Открытые заявки</h3>
+    <p class="muted">Новые, принятые и в работе. Очередь со сроками — в админке, шаг 3 добавит свою страницу.</p>
+  </a>
+
   <a class="card card-link" href="{% url 'export_page' %}">
     <div class="card-num">XLSX</div>
     <h3>Выгрузка показаний</h3>

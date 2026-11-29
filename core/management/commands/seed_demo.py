@@ -162,6 +162,14 @@ class Command(BaseCommand):
                 status=Ticket.Status.DONE,
                 resolution="Воронка прочищена, вода уходит.",
             ),
+            dict(
+                title="Дует из входной двери",
+                premise="1",
+                category=Ticket.Category.ENTRANCE,
+                priority=Ticket.Priority.LOW,
+                status=Ticket.Status.DONE,
+                resolution="Заменён уплотнитель, доводчик отрегулирован.",
+            ),
         ]
         tickets_created = 0
         for data in demo_tickets:
@@ -176,6 +184,15 @@ class Command(BaseCommand):
             if was_created and ticket.status == Ticket.Status.DONE:
                 ticket.closed_at = timezone.now()
                 ticket.save(update_fields=["closed_at"])
+            if premise and ticket.author_id is None:
+                ownership = (
+                    premise.ownerships.filter(is_owner=True, date_to__isnull=True)
+                    .select_related("person")
+                    .first()
+                )
+                if ownership:
+                    ticket.author = ownership.person
+                    ticket.save(update_fields=["author"])
             tickets_created += int(was_created)
         self.stdout.write(f"Заявок создано: {tickets_created}")
 

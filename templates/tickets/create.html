@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Новая заявка · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_tickets' %}">← Мои заявки</a></div>
+    <h1>Новая заявка</h1>
+  </div>
+  <div class="head-note">Срок реакции — 72 часа</div>
+</section>
+
+<section class="form-card">
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+
+    {% for field in form %}
+      <div class="form-row">
+        <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="muted">{{ field.help_text }}</div>{% endif %}
+        {% if field.errors %}<div class="error">{{ field.errors.0 }}</div>{% endif %}
+      </div>
+    {% endfor %}
+
+    <button class="btn btn-wide" type="submit">Отправить заявку</button>
+  </form>
+</section>
+
+<section class="hint-card">
+  <b>Что указать.</b> Чем точнее место и симптом — тем быстрее приедет мастер.
+  Пишите «напор упал на кухне», а не «плохо с водой».
+</section>
+{% endblock %}

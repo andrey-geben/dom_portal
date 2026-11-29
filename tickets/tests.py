@@ -1,9 +1,12 @@
 from datetime import timedelta
 
-from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
-from core.models import House, Premise
+from core.models import House, Ownership, Person, Premise
 from tickets.models import Ticket
 
 
@@ -39,3 +42,70 @@ class TicketTests(TestCase):
         ticket.closed_at = timezone.now()
         ticket.save()
         self.assertFalse(ticket.is_overdue)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class TicketSubmitTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+        self.other_premise = Premise.objects.create(house=self.house, number="2", area=45)
+        self.user = get_user_model().objects.create_user(username="+79000000007")
+        self.person = Person.objects.create(full_name="Зайцев З. З.", phone="+7 900 000-00-07", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+        self.staff = get_user_model().objects.create_user(
+            username="staff_t", password="x", is_staff=True, email="staff@example.ru"
+        )
+
+    def test_requires_login(self):
+        response = self.client.get(reverse("my_tickets"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_resident_creates_ticket(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("create_ticket"),
+            {
+                "premise": self.premise.pk,
+                "category": Ticket.Category.PLUMBING,
+                "title": "Капает кран",
+                "description": "На кухне, со вчерашнего вечера.",
+            },
+        )
+
+        self.assertRedirects(response, reverse("my_tickets"))
+        ticket = Ticket.objects.get()
+        self.assertEqual(ticket.author, self.person)
+        self.assertEqual(ticket.house, self.house)
+        self.assertEqual(ticket.status, Ticket.Status.NEW)
+        self.assertIsNotNone(ticket.due_at)
+        self.assertTrue(ticket.number)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("staff@example.ru", mail.outbox[0].to)
+
+    def test_foreign_premise_rejected(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("create_ticket"),
+            {
+                "premise": self.other_premise.pk,
+                "category": Ticket.Category.OTHER,
+                "title": "Чужая квартира",
+                "description": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Ticket.objects.count(), 0)
+
+    def test_my_tickets_lists_only_own(self):
+        foreign = Ticket.objects.create(house=self.house, premise=self.other_premise, title="Чужая заявка")
+        own = Ticket.objects.create(house=self.house, premise=self.premise, author=self.person, title="Моя заявка")
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("my_tickets"))
+
+        self.assertContains(response, own.number)
+        self.assertNotContains(response, foreign.number)

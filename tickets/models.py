@@ -93,6 +93,16 @@ class Ticket(models.Model):
     def status_slug(self) -> str:
         return self.status
 
+    @property
+    def status_css(self) -> str:
+        return {
+            self.Status.NEW: "chip-new",
+            self.Status.ACCEPTED: "chip-work",
+            self.Status.IN_PROGRESS: "chip-work",
+            self.Status.DONE: "chip-done",
+            self.Status.REJECTED: "chip-reject",
+        }.get(self.status, "chip-new")
+
     def save(self, *args, **kwargs):
         if not self.due_at and self.status == self.Status.NEW:
             self.due_at = timezone.now() + SLA.get(self.priority, SLA["normal"])

@@ -11,15 +11,24 @@ class RegistrationError(Exception):
     """Заявку нельзя одобрить автоматически."""
 
 
-def notify_staff(request_obj: RegistrationRequest) -> int:
-    """Письмо сотрудникам о новой заявке. Возвращает число получателей."""
+def staff_emails() -> list[str]:
+    """Почты сотрудников, которым уходят служебные уведомления."""
     User = get_user_model()
-    recipients = list(
+    return list(
         User.objects.filter(is_staff=True, is_active=True).exclude(email="").values_list("email", flat=True)
     )
+
+
+def send_to_staff(subject: str, body: str) -> int:
+    recipients = staff_emails()
     if not recipients:
         return 0
+    send_mail(subject, body, None, recipients, fail_silently=True)
+    return len(recipients)
 
+
+def notify_staff(request_obj: RegistrationRequest) -> int:
+    """Письмо сотрудникам о новой заявке."""
     body = (
         f"Новая заявка на регистрацию.\n\n"
         f"ФИО: {request_obj.full_name}\n"
@@ -28,14 +37,7 @@ def notify_staff(request_obj: RegistrationRequest) -> int:
         f"Комментарий: {request_obj.comment or '—'}\n\n"
         "Одобрить или отклонить: /registrations/"
     )
-    send_mail(
-        "Новая заявка на регистрацию",
-        body,
-        None,
-        recipients,
-        fail_silently=True,
-    )
-    return len(recipients)
+    return send_to_staff("Новая заявка на регистрацию", body)
 
 
 @transaction.atomic

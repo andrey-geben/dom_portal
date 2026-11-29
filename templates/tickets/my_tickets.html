@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Мои заявки · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</div>
+    <h1>Мои заявки</h1>
+  </div>
+  <a class="btn" href="{% url 'create_ticket' %}">Новая заявка</a>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+{% if tickets %}
+<div class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>Номер</th>
+        <th>Тема</th>
+        <th>Статус</th>
+        <th>Срок</th>
+        <th>Создана</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ticket in tickets %}
+      <tr>
+        <td><b>{{ ticket.number }}</b></td>
+        <td>
+          {{ ticket.title }}
+          <div class="muted">
+            {{ ticket.get_category_display }}{% if ticket.premise %} · кв. {{ ticket.premise.number }}{% endif %}
+          </div>
+        </td>
+        <td>
+          <span class="chip {{ ticket.status_css }}">{{ ticket.get_status_display }}</span>
+          {% if ticket.is_overdue %}<div class="overdue">просрочена</div>{% endif %}
+        </td>
+        <td>
+          {% if ticket.due_at %}{{ ticket.due_at|date:"d.m.Y H:i" }}{% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td><span class="muted">{{ ticket.created_at|date:"d.m.Y" }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty">
+  <h1>Заявок пока нет</h1>
+  <p>Если что-то сломалось в квартире или подъезде — создайте заявку, правление увидит её сразу.</p>
+  <a class="btn" href="{% url 'create_ticket' %}">Создать заявку</a>
+</section>
+{% endif %}
+
+<section class="hint-card">
+  <b>Сроки.</b> Обычная заявка — 72 часа, аварийная — 4 часа. Если приоритет повысил сотрудник,
+  срок пересчитывается. Просроченные заявки подсвечиваются.
+</section>
+{% endblock %}
