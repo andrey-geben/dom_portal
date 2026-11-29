@@ -53,8 +53,8 @@ a { color: var(--accent); text-decoration: none; }
   .topbar-name { max-width: 130px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
 }
 
-.page { max-width: 1180px; margin: 0 auto; padding: 26px 20px 40px; }
-.page-wide { max-width: 1440px; }
+.page { max-width: none; margin: 0; padding: 26px 24px 40px; }
+.page-wide { max-width: none; }
 
 .hero {
   display: grid;
@@ -369,8 +369,8 @@ table.meters .muted { font-size: 11.5px; }
 /* ---------- главная: список слева, карта в центре, контакты справа ---------- */
 .home-layout {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr) 320px;
-  gap: 18px;
+  grid-template-columns: 300px minmax(0, 1fr) 300px;
+  gap: 20px;
   align-items: start;
 }
 .home-side { min-width: 0; }
@@ -393,7 +393,7 @@ table.meters .muted { font-size: 11.5px; }
 .contact-note { margin-top: 10px; font-size: 11.5px; line-height: 1.5; }
 
 .home-center .map-card { margin: 0; }
-.home-center .map { height: 600px; }
+.home-center .map { height: clamp(480px, calc(100vh - 260px), 900px); }
 
 @media (max-width: 1240px) {
   .home-layout { grid-template-columns: 260px minmax(0, 1fr); }
