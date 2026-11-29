@@ -882,3 +882,6 @@ body {
 }
 .page { flex: 1 0 auto; width: 100%; }
 .footer { flex-shrink: 0; }
+
+.modal-body img { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+.modal-body img[hidden] { display: none; }

@@ -59,10 +59,12 @@
         <td><b>{{ row.camera.name }}</b></td>
         <td><span class="muted">{{ row.camera.get_place_display }}</span></td>
         <td>{{ row.camera.floor|default:"—" }}</td>
-        <td><span class="muted">{{ row.camera.stream_path|default:"не привязан" }}</span></td>
+        <td><span class="muted">{% if row.direct_url %}{{ row.direct_url }}{% else %}{{ row.camera.stream_path|default:"не привязан" }}{% endif %}</span></td>
         <td>
           {% if row.stream %}
             <span class="chip chip-done">онлайн</span>
+          {% elif row.direct_url %}
+            <span class="chip chip-work">{{ row.camera.get_stream_type_display }}</span>
           {% else %}
             <span class="chip chip-reject">нет потока</span>
           {% endif %}
@@ -71,6 +73,12 @@
           {% if row.stream.webrtc_url %}
             <button class="btn btn-small btn-ghost" type="button"
                     data-camera-url="{{ row.stream.webrtc_url }}"
+                    data-camera-kind="webrtc"
+                    data-camera-name="{{ row.camera.name }}">Смотреть</button>
+          {% elif row.direct_url %}
+            <button class="btn btn-small btn-ghost" type="button"
+                    data-camera-url="{{ row.direct_url }}"
+                    data-camera-kind="{{ row.camera.stream_type }}"
                     data-camera-name="{{ row.camera.name }}">Смотреть</button>
           {% endif %}
         </td>

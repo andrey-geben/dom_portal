@@ -128,3 +128,75 @@ class ResidentCameraAccessTests(TestCase):
         response = self.client.get(reverse("my_cameras"))
 
         self.assertNotContains(response, "Журнал и архив")
+
+
+class DirectCameraTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.staff = get_user_model().objects.create_user(username="cam_admin", password="x", is_staff=True, is_superuser=True)
+
+    def test_direct_camera_flags(self):
+        camera = Camera.objects.create(
+            name="IP вход",
+            stream_type=Camera.StreamType.MJPEG,
+            source_url="http://192.168.1.50/video",
+        )
+
+        self.assertTrue(camera.is_direct)
+        self.assertTrue(camera.is_browser_playable)
+        self.assertEqual(camera.watch_url, "http://192.168.1.50/video")
+
+    def test_rtsp_not_browser_playable(self):
+        camera = Camera.objects.create(
+            name="IP RTSP",
+            stream_type=Camera.StreamType.RTSP,
+            source_url="rtsp://192.168.1.51/stream",
+        )
+
+        self.assertTrue(camera.is_direct)
+        self.assertFalse(camera.is_browser_playable)
+
+    def test_direct_camera_on_desk_page(self):
+        Camera.objects.create(
+            name="IP вход",
+            stream_type=Camera.StreamType.MJPEG,
+            source_url="http://192.168.1.50/video",
+        )
+        self.client.force_login(self.staff)
+
+        with patch("video.views.fetch_streams", side_effect=__import__("video.vhs", fromlist=["VhsError"]).VhsError("нет VHS")):
+            response = self.client.get(reverse("desk_cameras"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "http://192.168.1.50/video")
+        self.assertContains(response, 'data-camera-kind="mjpeg"')
+
+    def test_admin_action_syncs_with_streamer(self):
+        camera = Camera.objects.create(name="Старая", stream_path="/old")
+        self.client.force_login(self.staff)
+
+        with patch("video.vhs.fetch_streams", return_value=[
+            {"path": "/cam-1", "camera_id": 1, "camera_name": "Камера 1"},
+        ]):
+            self.client.post(
+                reverse("admin:video_camera_changelist"),
+                {"action": "sync_with_streamer", "_selected_action": [camera.pk]},
+                follow=True,
+            )
+
+        self.assertTrue(Camera.objects.filter(stream_path="/cam-1").exists())
+
+    def test_admin_action_reports_vhs_error(self):
+        camera = Camera.objects.create(name="Старая", stream_path="/old")
+        self.client.force_login(self.staff)
+
+        from video.vhs import VhsError
+
+        with patch("video.vhs.fetch_streams", side_effect=VhsError("VHS недоступен")):
+            response = self.client.post(
+                reverse("admin:video_camera_changelist"),
+                {"action": "sync_with_streamer", "_selected_action": [camera.pk]},
+                follow=True,
+            )
+
+        self.assertContains(response, "VHS недоступен")

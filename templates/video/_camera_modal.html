@@ -7,27 +7,31 @@
     </div>
     <div class="modal-body">
       <video id="camera-video" autoplay playsinline muted></video>
+      <img id="camera-image" alt="Прямой поток" hidden>
       <div class="camera-status" id="camera-status">Подключение…</div>
     </div>
     <div class="modal-foot">
-      <span class="muted">Поток идёт напрямую из MediaMTX по WebRTC — трафик не проходит через портал.</span>
+      <span class="muted">Поток идёт напрямую с камеры или из MediaMTX. Прямые камеры только транслируются, запись не ведётся.</span>
       <a id="camera-external" href="#" target="_blank" rel="noopener">Открыть в новой вкладке ↗</a>
     </div>
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
 <script>
   (function () {
     const modal = document.getElementById("camera-modal");
     if (!modal) return;
 
     const video = document.getElementById("camera-video");
+    const image = document.getElementById("camera-image");
     const statusEl = document.getElementById("camera-status");
     const title = document.getElementById("camera-modal-title");
     const external = document.getElementById("camera-external");
 
     let peer = null;
     let sessionUrl = null;
+    let hls = null;
 
     function setStatus(text, isError) {
       statusEl.textContent = text;
@@ -48,7 +52,7 @@
       });
     }
 
-    async function start(url) {
+    async function startWebrtc(url) {
       const parsed = new URL(url);
       const auth = parsed.username
         ? "Basic " + btoa(decodeURIComponent(parsed.username) + ":" + decodeURIComponent(parsed.password))
@@ -84,22 +88,73 @@
         body: peer.localDescription.sdp,
       });
 
-      if (!response.ok) {
-        throw new Error("камера ответила " + response.status);
-      }
+      if (!response.ok) throw new Error("камера ответила " + response.status);
 
       sessionUrl = response.headers.get("Location");
       await peer.setRemoteDescription({ type: "answer", sdp: await response.text() });
     }
 
-    async function open(url, name) {
+    function startMjpeg(url) {
+      image.onload = function () { setStatus("", false); };
+      image.onerror = function () { setStatus("Поток MJPEG недоступен.", true); };
+      image.src = url;
+      image.hidden = false;
+      setStatus("Прямой поток MJPEG…", false);
+    }
+
+    function startHls(url) {
+      if (window.Hls && window.Hls.isSupported()) {
+        hls = new window.Hls({ lowLatencyMode: true });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
+          video.play().catch(function () {});
+          setStatus("", false);
+        });
+        hls.on(window.Hls.Events.ERROR, function (event, data) {
+          if (data && data.fatal) setStatus("Ошибка HLS-потока: " + data.type, true);
+        });
+        return;
+      }
+
+      if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = url;
+        video.play().catch(function () {});
+        setStatus("", false);
+        return;
+      }
+
+      setStatus("Браузер не умеет HLS. Откройте поток во внешнем плеере.", true);
+    }
+
+    async function open(url, name, kind) {
       title.textContent = name || "Видеопоток";
       external.href = url;
       modal.hidden = false;
       document.body.classList.add("modal-open");
+
+      video.hidden = false;
+      image.hidden = true;
+      image.src = "";
+
+      if (kind === "mjpeg") {
+        startMjpeg(url);
+        return;
+      }
+
+      if (kind === "hls") {
+        startHls(url);
+        return;
+      }
+
+      if (kind === "rtsp") {
+        setStatus("RTSP нельзя открыть в браузере. Укажите HLS-поток этой же камеры.", true);
+        return;
+      }
+
       setStatus("Подключение…", false);
       try {
-        await start(url);
+        await startWebrtc(url);
       } catch (error) {
         setStatus("Не удалось открыть поток: " + error.message, true);
       }
@@ -114,7 +169,14 @@
         peer.close();
         peer = null;
       }
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
       video.srcObject = null;
+      video.removeAttribute("src");
+      image.src = "";
+      image.hidden = true;
       modal.hidden = true;
       document.body.classList.remove("modal-open");
     }
@@ -122,7 +184,7 @@
     document.querySelectorAll("[data-camera-url]").forEach(function (button) {
       button.addEventListener("click", function (event) {
         event.preventDefault();
-        open(button.dataset.cameraUrl, button.dataset.cameraName);
+        open(button.dataset.cameraUrl, button.dataset.cameraName, button.dataset.cameraKind);
       });
     });
 

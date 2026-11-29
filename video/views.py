@@ -32,7 +32,16 @@ def desk_cameras(request):
 
     live = {stream.get("path"): stream for stream in streams}
     cameras = Camera.objects.filter(is_active=True).order_by("sort_order", "name")
-    rows = [{"camera": camera, "stream": live.get(camera.stream_path)} for camera in cameras]
+    rows = []
+    for camera in cameras:
+        stream = live.get(camera.stream_path) if camera.stream_type == Camera.StreamType.VHS else None
+        rows.append(
+            {
+                "camera": camera,
+                "stream": stream,
+                "direct_url": camera.source_url if camera.is_direct else "",
+            }
+        )
     known_paths = {camera.stream_path for camera in cameras}
 
     return render(
@@ -42,7 +51,7 @@ def desk_cameras(request):
             "rows": rows,
             "error": error,
             "unmatched": [stream for stream in streams if stream.get("path") not in known_paths],
-            "online": sum(1 for row in rows if row["stream"]),
+            "online": sum(1 for row in rows if row["stream"] or row["direct_url"]),
             "total": len(rows),
             "streams_available": len(streams),
             "security_url": security_url(house),
@@ -70,7 +79,8 @@ def my_cameras(request):
         rows.append(
             {
                 "camera": camera,
-                "stream": live.get(camera.stream_path),
+                "stream": live.get(camera.stream_path) if camera.stream_type == Camera.StreamType.VHS else None,
+                "direct_url": camera.source_url if camera.is_direct else "",
                 "is_parking": camera.place == Camera.Place.PARKING,
             }
         )
