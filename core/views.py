@@ -18,6 +18,7 @@ from meters.services import due_meters, meter_history, summarize_history
 from inspections.models import Defect, Inspection
 from tickets.models import Ticket
 from tickets.services import month_stats
+from video.models import Camera
 
 
 def home(request):
@@ -46,7 +47,10 @@ def login_view(request):
         person = Person.objects.select_related("user").filter(phone_normalized=normalized, is_active=True).first()
         if person and person.user:
             login(request, person.user, backend="core.auth.PhoneBackend")
-            return redirect(request.GET.get("next") or "my_meters")
+            from video.sso import set_vhs_sso
+
+            response = redirect(request.GET.get("next") or "my_meters")
+            return set_vhs_sso(response, person.user.username, "admin" if person.user.is_staff else "viewer")
         form.add_error("phone", "Номер не найден. Обратитесь в правление ТСЖ.")
 
     return render(request, "core/login.html", {"form": form, "house": House.objects.first()})
@@ -91,6 +95,7 @@ def desk(request):
             "overdue_inspections": sum(1 for item in open_inspections if item.is_overdue),
             "open_defects": open_defects.count(),
             "critical_defects": open_defects.filter(severity=Defect.Severity.CRITICAL).count(),
+            "cameras": Camera.objects.filter(is_active=True).count(),
             "house": House.objects.first(),
         },
     )

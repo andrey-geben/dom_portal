@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Камеры · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Камеры дома</h1>
+    <div class="sub">Реестр камер портала и живые потоки из VHS-Streamer</div>
+  </div>
+  <div class="head-note">
+    Онлайн: <b>{{ online }}</b> из <b>{{ total }}</b>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+{% if error %}
+  <div class="flash error">
+    {{ error }}
+    <div class="muted">Портал продолжает работать: реестр камер доступен и без связи с VHS.</div>
+  </div>
+{% endif %}
+
+<div class="head-actions">
+  <form method="post" class="inline-form">
+    {% csrf_token %}
+    <button class="btn" type="submit" name="action" value="import" {% if not streams_available %}disabled{% endif %}>
+      Импортировать камеры из VHS
+    </button>
+    <span class="muted">Найдено потоков: {{ streams_available }}</span>
+  </form>
+  {% if security_url %}
+    <a class="btn btn-ghost" href="{{ security_url }}/" target="_blank" rel="noopener">Карта в VHS-Security ↗</a>
+  {% endif %}
+</div>
+
+{% if rows %}
+<div class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>Камера</th>
+        <th>Место</th>
+        <th>Этаж</th>
+        <th>Поток</th>
+        <th>Статус</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><b>{{ row.camera.name }}</b></td>
+        <td><span class="muted">{{ row.camera.get_place_display }}</span></td>
+        <td>{{ row.camera.floor|default:"—" }}</td>
+        <td><span class="muted">{{ row.camera.stream_path|default:"не привязан" }}</span></td>
+        <td>
+          {% if row.stream %}
+            <span class="chip chip-done">онлайн</span>
+          {% else %}
+            <span class="chip chip-reject">нет потока</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if row.stream.webrtc_url %}
+            <a class="btn btn-small btn-ghost" href="{{ row.stream.webrtc_url }}" target="_blank" rel="noopener">Смотреть</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty">
+  <h1>Камер пока нет</h1>
+  <p>Нажмите «Импортировать камеры из VHS» — портал заберёт список потоков и создаст реестр.</p>
+</section>
+{% endif %}
+
+{% if unmatched %}
+<section class="hint-card">
+  <b>Потоки без карточки:</b>
+  {% for stream in unmatched %}
+    <div>{{ stream.camera_name|default:stream.path }} — {{ stream.path }}</div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="hint-card">
+  <b>Как это связано.</b> VHS-Streamer отдаёт потоки по ключу интеграции, VHS-Security показывает карту
+  и тревоги. Портал хранит реестр камер и ссылки, а видео идёт напрямую из MediaMTX через WebRTC —
+  трафик не проходит через портал.
+</section>
+{% endblock %}

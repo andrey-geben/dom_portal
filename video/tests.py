@@ -1,0 +1,78 @@
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from core.models import Person
+from video.models import Camera
+from video.vhs import VhsError, fetch_streams
+
+STREAMS = [
+    {"path": "yard-1", "camera_id": 1, "camera_name": "Двор", "webrtc_url": "http://127.0.0.1:8889/yard-1/"},
+    {"path": "hall-7", "camera_id": 2, "camera_name": "Холл 7", "webrtc_url": "http://127.0.0.1:8889/hall-7/"},
+]
+
+
+class VhsClientTests(TestCase):
+    @override_settings(VHS_STREAMER_URL="", VHS_API_KEY="")
+    def test_not_configured(self):
+        with self.assertRaises(VhsError):
+            fetch_streams()
+
+    @override_settings(VHS_STREAMER_URL="http://127.0.0.1:8100", VHS_API_KEY="key")
+    def test_unreachable_streamer(self):
+        with patch("video.vhs.requests.get", side_effect=__import__("requests").RequestException("boom")):
+            with self.assertRaises(VhsError):
+                fetch_streams()
+
+
+class CameraPageTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(username="cam_staff", password="x", is_staff=True)
+
+    def test_requires_staff(self):
+        self.assertEqual(self.client.get(reverse("desk_cameras")).status_code, 302)
+
+    def test_import_creates_cameras(self):
+        self.client.force_login(self.staff)
+
+        with patch("video.views.fetch_streams", return_value=STREAMS):
+            self.client.post(reverse("desk_cameras"), {"action": "import"})
+
+        self.assertEqual(Camera.objects.count(), 2)
+        self.assertTrue(Camera.objects.filter(stream_path="yard-1", name="Двор").exists())
+
+    def test_import_is_idempotent(self):
+        self.client.force_login(self.staff)
+
+        with patch("video.views.fetch_streams", return_value=STREAMS):
+            self.client.post(reverse("desk_cameras"), {"action": "import"})
+            self.client.post(reverse("desk_cameras"), {"action": "import"})
+
+        self.assertEqual(Camera.objects.count(), 2)
+
+    def test_vhs_error_is_shown(self):
+        self.client.force_login(self.staff)
+
+        with patch("video.views.fetch_streams", side_effect=VhsError("VHS-Streamer недоступен")):
+            response = self.client.get(reverse("desk_cameras"))
+
+        self.assertContains(response, "VHS-Streamer недоступен")
+
+
+@override_settings(VHS_SSO_SECRET="shared-secret")
+class SsoCookieTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="+79000000012")
+        Person.objects.create(full_name="Смирнов С. С.", phone="+7 900 000-00-12", user=self.user)
+
+    def test_login_sets_vhs_sso_cookie(self):
+        from itsdangerous import URLSafeTimedSerializer
+
+        response = self.client.post(reverse("login"), {"phone": "+7 900 000-00-12"})
+
+        cookie = response.cookies["vhs_sso"].value
+        data = URLSafeTimedSerializer("shared-secret", salt="vhs-sso").loads(cookie)
+        self.assertEqual(data["username"], "+79000000012")
+        self.assertEqual(data["role"], "viewer")

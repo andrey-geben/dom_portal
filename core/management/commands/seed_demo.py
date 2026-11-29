@@ -13,6 +13,7 @@ from inspections.models import Defect, Element, Inspection, InspectionItem
 from inspections.services import build_checklist, plan_year
 from meters.models import Meter, Reading, add_months
 from tickets.models import SLA, Ticket, TicketPhoto
+from video.models import Camera
 
 class Command(BaseCommand):
     help = "Создаёт демонстрационные данные дома (идемпотентно)"
@@ -330,5 +331,23 @@ class Command(BaseCommand):
             defects_created += int(was_created)
         self.stdout.write(f"Осмотров: {Inspection.objects.count()}, пунктов: {InspectionItem.objects.count()}")
         self.stdout.write(f"Дефектов создано: {defects_created}")
+
+        demo_cameras = [
+            ("Двор, обзор", Camera.Place.YARD, None, "yard-1"),
+            ("Вход в подъезд", Camera.Place.ENTRANCE, 1, "entrance-1"),
+            ("Лифтовой холл, 1 этаж", Camera.Place.LIFT_HALL, 1, "hall-1"),
+            ("Лифтовой холл, 7 этаж", Camera.Place.LIFT_HALL, 7, "hall-7"),
+            ("Кабина лифта 1", Camera.Place.LIFT, None, "lift-1"),
+            ("Выход на крышу", Camera.Place.ROOF, 14, "roof-1"),
+            ("Вход в подвал", Camera.Place.BASEMENT, None, "basement-1"),
+        ]
+        cameras_created = 0
+        for order, (name, place, floor, path) in enumerate(demo_cameras):
+            _, was_created = Camera.objects.get_or_create(
+                stream_path=path,
+                defaults=dict(name=name, place=place, floor=floor, sort_order=order),
+            )
+            cameras_created += int(was_created)
+        self.stdout.write(f"Камер в реестре: {Camera.objects.count()} (создано {cameras_created})")
 
         self.stdout.write(self.style.SUCCESS("Готово."))

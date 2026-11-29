@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "tickets",
     "inspections",
     "reports",
+    "video",
     "django.contrib.staticfiles",
 ]
 
@@ -98,3 +99,9 @@ MAX_MONTHLY_DELTA = 100
 # Письма в разработке печатаются в консоль. На продакшне — SMTP.
 EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_FROM_EMAIL", "portal@sadovaya52.ru")
+
+# Контур видеонаблюдения VHS (Streamer + Security на одном хосте).
+VHS_STREAMER_URL = os.environ.get("VHS_STREAMER_URL", "")
+VHS_API_KEY = os.environ.get("VHS_API_KEY", "")
+VHS_SECURITY_URL = os.environ.get("VHS_SECURITY_URL", "")
+VHS_SSO_SECRET = os.environ.get("VHS_SSO_SECRET", "")

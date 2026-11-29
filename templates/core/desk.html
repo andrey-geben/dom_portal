@@ -57,6 +57,12 @@
     <p class="muted">Заявки, дефекты, осмотры и показания за месяц. Печатная версия для собрания.</p>
   </a>
 
+  <a class="card card-link" href="{% url 'desk_cameras' %}">
+    <div class="card-num">{{ cameras }}</div>
+    <h3>Камеры</h3>
+    <p class="muted">Реестр камер и живые потоки из VHS-Streamer. Ссылка на карту и тревоги.</p>
+  </a>
+
   <a class="card card-link" href="{% url 'export_page' %}">
     <div class="card-num">XLSX</div>
     <h3>Выгрузка показаний</h3>
