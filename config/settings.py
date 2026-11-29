@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "core",
     "meters",
     "tickets",
+    "inspections",
     "django.contrib.staticfiles",
 ]
 

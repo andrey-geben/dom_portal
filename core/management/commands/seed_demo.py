@@ -9,6 +9,8 @@ from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
 from core.models import House, Ownership, Person, Premise, RegistrationRequest
+from inspections.models import Defect, Element, Inspection, InspectionItem
+from inspections.services import build_checklist
 from meters.models import Meter, Reading, add_months
 from tickets.models import SLA, Ticket, TicketPhoto
 
@@ -256,5 +258,75 @@ class Command(BaseCommand):
                 )
                 photos_created += 1
         self.stdout.write(f"Фотографий создано: {photos_created}")
+
+        autumn, autumn_created = Inspection.objects.get_or_create(
+            house=house,
+            kind=Inspection.Kind.AUTUMN,
+            planned_date=date(2026, 9, 15),
+            defaults=dict(
+                status=Inspection.Status.DONE,
+                fact_date=date(2026, 9, 17),
+                inspector="Петров С. В.",
+                notes="Замечания по кровле переданы в УК, срок устранения — 30 дней.",
+            ),
+        )
+        if autumn_created:
+            build_checklist(autumn)
+            autumn.items.filter(question__contains="ворон").update(
+                result=InspectionItem.Result.DEFECT,
+                comment="Засор, вода стоит на кровле",
+            )
+            autumn.items.exclude(question__contains="ворон").update(result=InspectionItem.Result.OK)
+
+        spring, spring_created = Inspection.objects.get_or_create(
+            house=house,
+            kind=Inspection.Kind.SPRING,
+            planned_date=date(2027, 4, 15),
+            defaults=dict(status=Inspection.Status.PLANNED, inspector=""),
+        )
+        if spring_created:
+            build_checklist(spring)
+
+        demo_defects = [
+            dict(
+                element=Element.ROOF,
+                title="Засор водосточной воронки №2",
+                description="Вода стоит на кровле, воронка забита листвой.",
+                severity=Defect.Severity.HIGH,
+                status=Defect.Status.CLAIMED,
+                contractor="УК «Квартал-НТ»",
+                inspection=autumn,
+                found_at=date(2026, 9, 17),
+                claimed_at=date(2026, 9, 19),
+            ),
+            dict(
+                element=Element.FACADE,
+                title="Трещина в отмостке у входа",
+                description="Трещина длиной около 2 метров, просадка грунта.",
+                severity=Defect.Severity.MEDIUM,
+                status=Defect.Status.FOUND,
+                found_at=date(2026, 11, 20),
+            ),
+            dict(
+                element=Element.BASEMENT,
+                title="Подтопление подвала весной",
+                description="После таяния снега вода у входа в подвал.",
+                severity=Defect.Severity.CRITICAL,
+                status=Defect.Status.FIXED,
+                contractor="УК «Квартал-НТ»",
+                found_at=date(2026, 4, 10),
+                fixed_at=date(2026, 5, 5),
+            ),
+        ]
+        defects_created = 0
+        for data in demo_defects:
+            _, was_created = Defect.objects.get_or_create(
+                house=house,
+                title=data["title"],
+                defaults={"premise": None, **data},
+            )
+            defects_created += int(was_created)
+        self.stdout.write(f"Осмотров: {Inspection.objects.count()}, пунктов: {InspectionItem.objects.count()}")
+        self.stdout.write(f"Дефектов создано: {defects_created}")
 
         self.stdout.write(self.style.SUCCESS("Готово."))
