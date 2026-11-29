@@ -37,6 +37,47 @@
   {% endif %}
 </section>
 
+<section class="detail-card">
+  <h3>Фотографии</h3>
+
+  {% if ticket.photos.all %}
+  <div class="photo-grid">
+    {% for photo in ticket.photos.all %}
+    <figure class="photo-item">
+      <a href="{{ photo.image.url }}" target="_blank" rel="noopener">
+        <img src="{{ photo.image.url }}" alt="{{ photo.caption|default:photo.get_kind_display }}">
+      </a>
+      <figcaption>
+        <span class="chip {% if photo.kind == 'after' %}chip-done{% else %}chip-new{% endif %}">
+          {{ photo.get_kind_display }}
+        </span>
+        {% if photo.caption %}<span class="muted">{{ photo.caption }}</span>{% endif %}
+      </figcaption>
+      <form method="post" class="photo-del">
+        {% csrf_token %}
+        <input type="hidden" name="photo" value="{{ photo.id }}">
+        <button class="link-btn" type="submit" name="action" value="delete_photo">Удалить</button>
+      </form>
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p class="muted">Фотографий пока нет. Добавьте «до» и «после» — это доказательство для споров с УК.</p>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="photo-form">
+    {% csrf_token %}
+    <input class="input" type="file" name="image" accept="image/*" required>
+    <select class="input" name="kind" aria-label="Вид фото">
+      <option value="before">До</option>
+      <option value="after">После</option>
+      <option value="other">Другое</option>
+    </select>
+    <input class="input" type="text" name="caption" maxlength="120" placeholder="Подпись">
+    <button class="btn btn-small" type="submit" name="action" value="add_photo">Добавить фото</button>
+  </form>
+</section>
+
 <section class="form-card">
   <h3>Решение по заявке</h3>
   <form method="post" class="stack-form">

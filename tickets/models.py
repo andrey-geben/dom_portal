@@ -1,6 +1,8 @@
 """Заявки жителей и сроки их исполнения."""
+import uuid
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -112,3 +114,39 @@ class Ticket(models.Model):
         if not self.number:
             self.number = f"{self.created_at.year}-{self.pk:04d}"
             super().save(update_fields=["number"])
+
+
+def ticket_photo_path(instance: "TicketPhoto", filename: str) -> str:
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+    return f"tickets/{instance.ticket_id}/{uuid.uuid4().hex}.{extension}"
+
+
+class TicketPhoto(models.Model):
+    """Фотография к заявке: что было до и что стало после."""
+
+    class Kind(models.TextChoices):
+        BEFORE = "before", "До"
+        AFTER = "after", "После"
+        OTHER = "other", "Другое"
+
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="photos", verbose_name="заявка")
+    image = models.ImageField("фото", upload_to=ticket_photo_path)
+    kind = models.CharField("вид", max_length=10, choices=Kind.choices, default=Kind.BEFORE)
+    caption = models.CharField("подпись", max_length=120, blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="ticket_photos",
+        verbose_name="загрузил",
+    )
+    created_at = models.DateTimeField("загружено", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "фото заявки"
+        verbose_name_plural = "фото заявок"
+        ordering = ["created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.ticket.number} · {self.get_kind_display()}"

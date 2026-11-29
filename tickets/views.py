@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -8,7 +9,7 @@ from core.models import House
 from core.services import send_to_staff
 
 from .forms import TicketForm
-from .models import Ticket
+from .models import Ticket, TicketPhoto
 from .services import OPEN_STATUSES, apply_changes, open_tickets, overdue_tickets
 
 
@@ -31,7 +32,10 @@ def notify_new_ticket(ticket: Ticket) -> int:
 def my_tickets(request):
     person = getattr(request.user, "person", None)
     tickets = (
-        Ticket.objects.filter(author=person).select_related("premise").order_by("-created_at")
+        Ticket.objects.filter(author=person)
+        .select_related("premise")
+        .annotate(photos_count=Count("photos"))
+        .order_by("-created_at")
         if person
         else Ticket.objects.none()
     )
@@ -46,7 +50,7 @@ def create_ticket(request):
         return redirect("my_tickets")
 
     house = House.objects.first()
-    form = TicketForm(request.POST or None, person=person)
+    form = TicketForm(request.POST or None, request.FILES or None, person=person)
 
     if request.method == "POST" and form.is_valid():
         ticket = form.save(commit=False)
@@ -55,6 +59,16 @@ def create_ticket(request):
         ticket.status = Ticket.Status.NEW
         ticket.priority = Ticket.Priority.NORMAL
         ticket.save()
+
+        photo = form.cleaned_data.get("photo")
+        if photo:
+            TicketPhoto.objects.create(
+                ticket=ticket,
+                image=photo,
+                kind=TicketPhoto.Kind.BEFORE,
+                uploaded_by=request.user,
+            )
+
         notify_new_ticket(ticket)
         messages.success(
             request,
@@ -116,6 +130,31 @@ def desk_ticket(request, pk):
             ticket.assigned_to = (ticket.assigned_to or request.user.get_full_name() or request.user.username)[:120]
             ticket.save()
             messages.success(request, f"Заявка №{ticket.number} принята в работу.")
+            return redirect("desk_ticket", pk=ticket.pk)
+
+        if action == "add_photo":
+            image = request.FILES.get("image")
+            kind = request.POST.get("kind") or TicketPhoto.Kind.BEFORE
+            if image is None:
+                messages.error(request, "Выберите файл изображения.")
+            elif image.size > 8 * 1024 * 1024:
+                messages.error(request, "Файл больше 8 МБ — сожмите фотографию.")
+            else:
+                TicketPhoto.objects.create(
+                    ticket=ticket,
+                    image=image,
+                    kind=kind,
+                    caption=(request.POST.get("caption") or "")[:120],
+                    uploaded_by=request.user,
+                )
+                messages.success(request, "Фото добавлено.")
+            return redirect("desk_ticket", pk=ticket.pk)
+
+        if action == "delete_photo":
+            photo = get_object_or_404(TicketPhoto, pk=request.POST.get("photo"), ticket=ticket)
+            photo.image.delete(save=False)
+            photo.delete()
+            messages.success(request, "Фото удалено.")
             return redirect("desk_ticket", pk=ticket.pk)
 
         status = request.POST.get("status") or ticket.status

@@ -1,13 +1,27 @@
 from datetime import timedelta
+from io import BytesIO
+from pathlib import Path
+import shutil
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from core.models import House, Ownership, Person, Premise
-from tickets.models import Ticket
+from tickets.models import Ticket, TicketPhoto
+
+TEST_MEDIA = Path(settings.BASE_DIR) / "test-media"
+
+
+def make_photo(name: str = "photo.jpg") -> SimpleUploadedFile:
+    buffer = BytesIO()
+    Image.new("RGB", (40, 30), (180, 40, 40)).save(buffer, "JPEG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
 
 
 class TicketTests(TestCase):
@@ -175,3 +189,59 @@ class DeskTicketTests(TestCase):
 
         self.assertContains(response, overdue.number)
         self.assertNotContains(response, self.ticket.number)
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA)
+class TicketPhotoTests(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(TEST_MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+        self.user = get_user_model().objects.create_user(username="+79000000008")
+        self.person = Person.objects.create(full_name="Морозов М. М.", phone="+7 900 000-00-08", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+        self.staff = get_user_model().objects.create_user(
+            username="staff_photo", password="x", is_staff=True
+        )
+
+    def test_resident_attaches_photo_on_create(self):
+        self.client.force_login(self.user)
+
+        self.client.post(
+            reverse("create_ticket"),
+            {
+                "premise": self.premise.pk,
+                "category": Ticket.Category.PLUMBING,
+                "title": "Капает кран",
+                "description": "На кухне",
+                "photo": make_photo(),
+            },
+        )
+
+        ticket = Ticket.objects.get()
+        self.assertEqual(ticket.photos.count(), 1)
+        self.assertEqual(ticket.photos.first().kind, TicketPhoto.Kind.BEFORE)
+
+    def test_staff_adds_and_removes_photo(self):
+        ticket = Ticket.objects.create(house=self.house, premise=self.premise, title="Течь")
+        self.client.force_login(self.staff)
+
+        self.client.post(
+            reverse("desk_ticket", args=[ticket.pk]),
+            {"action": "add_photo", "kind": "after", "caption": "Устранено", "image": make_photo()},
+        )
+
+        photo = TicketPhoto.objects.get(ticket=ticket)
+        self.assertEqual(photo.kind, TicketPhoto.Kind.AFTER)
+        self.assertEqual(photo.caption, "Устранено")
+
+        self.client.post(
+            reverse("desk_ticket", args=[ticket.pk]),
+            {"action": "delete_photo", "photo": photo.pk},
+        )
+
+        self.assertEqual(TicketPhoto.objects.count(), 0)

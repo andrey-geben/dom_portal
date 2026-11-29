@@ -6,7 +6,13 @@ from .models import Ticket
 
 
 class TicketForm(forms.ModelForm):
-    """Заявка от жителя: помещение, категория, тема и описание."""
+    """Заявка от жителя: помещение, категория, тема, описание и фото."""
+
+    photo = forms.ImageField(
+        label="Фото (необязательно)",
+        required=False,
+        widget=forms.ClearableFileInput(attrs={"class": "input", "accept": "image/*"}),
+    )
 
     class Meta:
         model = Ticket

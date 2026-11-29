@@ -1,16 +1,33 @@
 """Демо-данные: дом Садовая 52, 97 квартир, приборы и показания."""
+import io
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.utils import timezone
+from PIL import Image, ImageDraw, ImageFont
 
 from core.models import House, Ownership, Person, Premise, RegistrationRequest
 from meters.models import Meter, Reading, add_months
-from tickets.models import SLA, Ticket
+from tickets.models import SLA, Ticket, TicketPhoto
 
 class Command(BaseCommand):
     help = "Создаёт демонстрационные данные дома (идемпотентно)"
+
+    @staticmethod
+    def _demo_image(text: str, color: tuple[int, int, int]) -> ContentFile:
+        image = Image.new("RGB", (900, 600), color)
+        draw = ImageDraw.Draw(image)
+        try:
+            font = ImageFont.truetype("arialbd.ttf", 52)
+        except OSError:
+            font = ImageFont.load_default()
+        box = draw.textbbox((0, 0), text, font=font)
+        draw.text(((900 - box[2]) / 2, (600 - box[3]) / 2), text, font=font, fill="white")
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=85)
+        return ContentFile(buffer.getvalue(), name="demo.jpg")
 
     def handle(self, *args, **options):
         house, _ = House.objects.update_or_create(
@@ -197,5 +214,33 @@ class Command(BaseCommand):
                     ticket.save(update_fields=["author"])
             tickets_created += int(was_created)
         self.stdout.write(f"Заявок создано: {tickets_created}")
+
+        photos_created = 0
+        for ticket in Ticket.objects.filter(house=house):
+            if ticket.photos.exists():
+                continue
+            if ticket.status == Ticket.Status.DONE and "Дует" in ticket.title:
+                TicketPhoto.objects.create(
+                    ticket=ticket,
+                    image=self._demo_image("До: дует из двери", (120, 60, 60)),
+                    kind=TicketPhoto.Kind.BEFORE,
+                    caption="До ремонта",
+                )
+                TicketPhoto.objects.create(
+                    ticket=ticket,
+                    image=self._demo_image("После: уплотнитель заменён", (30, 130, 90)),
+                    kind=TicketPhoto.Kind.AFTER,
+                    caption="После ремонта",
+                )
+                photos_created += 2
+            elif "Протечка" in ticket.title:
+                TicketPhoto.objects.create(
+                    ticket=ticket,
+                    image=self._demo_image("До: вода под раковиной", (120, 60, 60)),
+                    kind=TicketPhoto.Kind.BEFORE,
+                    caption="При осмотре",
+                )
+                photos_created += 1
+        self.stdout.write(f"Фотографий создано: {photos_created}")
 
         self.stdout.write(self.style.SUCCESS("Готово."))
