@@ -1,0 +1,94 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<h1>Консоль команд</h1>
+
+<p class="help">
+  Здесь можно запускать только разрешённые команды. Каждая запись попадает в журнал:
+  кто запустил, когда, что вывела команда.
+</p>
+
+<div class="console-grid">
+  {% for name, spec in commands.items %}
+    <form method="post" class="console-card {% if spec.danger %}danger{% endif %}">
+      {% csrf_token %}
+      <input type="hidden" name="command" value="{{ name }}">
+
+      <h2>{{ spec.title }}</h2>
+      <code>{{ spec.command }}</code>
+      <p class="risk">{{ spec.risk }}</p>
+
+      {% if "username" in spec.fields %}
+        <label>Логин <input type="text" name="username" required autocomplete="off"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>Пароль <input type="password" name="password" required autocomplete="new-password"></label>
+      {% endif %}
+
+      {% if "days" in spec.fields %}
+        <label>Горизонт, дней <input type="number" name="days" value="30" min="1" max="365"></label>
+      {% endif %}
+
+      {% if spec.danger %}
+        <label class="confirm">
+          <input type="checkbox" name="confirm" value="1" required>
+          Понимаю риск и сделал резервную копию
+        </label>
+      {% endif %}
+
+      <button type="submit" class="button {% if spec.danger %}danger-button{% endif %}">Выполнить</button>
+    </form>
+  {% endfor %}
+</div>
+
+<h2>Журнал</h2>
+{% if logs %}
+  <table class="console-log">
+    <thead>
+      <tr><th>Когда</th><th>Команда</th><th>Кто</th><th>Итог</th><th>Время</th></tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td>{{ log.started_at|date:"d.m.Y H:i:s" }}</td>
+        <td><code>{{ log.command_line }}</code></td>
+        <td>{{ log.user|default:"—" }}</td>
+        <td>{% if log.ok %}<span class="ok">успешно</span>{% else %}<span class="fail">ошибка</span>{% endif %}</td>
+        <td>{{ log.duration_ms }} мс</td>
+      </tr>
+      <tr class="output-row">
+        <td colspan="5"><pre>{{ log.output|default:"(нет вывода)" }}</pre></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>Команды ещё не запускались.</p>
+{% endif %}
+{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .console-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin: 18px 0 28px; }
+    .console-card { background: #f8f1e2; border: 2px solid #1c1713; border-radius: 2px; padding: 16px; box-shadow: 5px 5px 0 rgba(28,23,19,.12); }
+    .console-card.danger { border-color: #8f1d1d; }
+    .console-card h2 { font-size: 14px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+    .console-card code { display: block; background: #fff; border: 1px solid #d8c9ab; padding: 6px 8px; font-size: 11.5px; margin-bottom: 8px; word-break: break-all; }
+    .console-card .risk { font-size: 12px; color: #7a6a55; margin: 0 0 10px; line-height: 1.45; }
+    .console-card label { display: block; font-size: 12px; margin-bottom: 8px; }
+    .console-card input[type=text], .console-card input[type=email], .console-card input[type=password], .console-card input[type=number] {
+      width: 100%; margin-top: 4px;
+    }
+    .console-card .confirm { display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; }
+    .console-card .confirm input { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+    .console-log { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .console-log th, .console-log td { border: 1px solid #d8c9ab; padding: 6px 8px; text-align: left; vertical-align: top; }
+    .console-log th { background: #8f1d1d; color: #f8f1e2; }
+    .console-log .output-row td { background: #fffdf7; }
+    .console-log pre { margin: 0; max-height: 220px; overflow: auto; font-size: 11.5px; white-space: pre-wrap; }
+    .console-log .ok { color: #3f6b34; font-weight: 600; }
+    .console-log .fail { color: #a52a2a; font-weight: 600; }
+    .danger-button { background: #8f1d1d !important; }
+  </style>
+{% endblock %}

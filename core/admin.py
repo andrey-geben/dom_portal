@@ -1,6 +1,11 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.http import HttpResponseForbidden
+from django.shortcuts import redirect, render
+from django.urls import path
 
+from .console import CONSOLE_COMMANDS, run_command
 from .models import (
+    CommandLog,
     House,
     Ownership,
     Person,
@@ -9,6 +14,61 @@ from .models import (
     RegistrationRequest,
     VhsConnection,
 )
+
+
+@admin.register(CommandLog)
+class CommandLogAdmin(admin.ModelAdmin):
+    list_display = ("started_at", "command", "user", "ok", "duration_ms")
+    list_filter = ("ok", "command")
+    readonly_fields = ("command", "command_line", "user", "started_at", "duration_ms", "ok", "output")
+
+    def has_add_permission(self, request):
+        return False
+
+
+def console_view(request):
+    """Страница консоли: только разрешённые команды, только суперпользователь."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Консоль доступна только суперпользователю.")
+
+    if request.method == "POST":
+        name = request.POST.get("command", "")
+        spec = CONSOLE_COMMANDS.get(name)
+
+        if spec is None:
+            messages.error(request, "Команда не разрешена.")
+        elif spec.get("danger") and request.POST.get("confirm") != "1":
+            messages.error(request, "Подтвердите риск выполнения команды.")
+        else:
+            log = run_command(name, request.user, request.POST.dict())
+            if log.ok:
+                messages.success(request, f"Команда {name} выполнена успешно.")
+            else:
+                messages.error(request, f"Команда {name} завершилась с ошибкой — смотрите вывод ниже.")
+
+        return redirect("admin:console")
+
+    context = dict(admin.site.each_context(request))
+    context.update(
+        {
+            "title": "Консоль команд",
+            "commands": CONSOLE_COMMANDS,
+            "logs": CommandLog.objects.select_related("user")[:20],
+        }
+    )
+    return render(request, "admin/console.html", context)
+
+
+_admin_get_urls = admin.site.get_urls
+
+
+def _admin_urls_with_console():
+    return [
+        path("console/", admin.site.admin_view(console_view), name="console"),
+    ] + _admin_get_urls()
+
+
+admin.site.get_urls = _admin_urls_with_console
 
 
 @admin.register(PortalSettings)

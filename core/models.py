@@ -177,6 +177,33 @@ class PortalSettings(models.Model):
         return settings_obj
 
 
+class CommandLog(models.Model):
+    """Журнал команд, выполненных из консоли админки."""
+
+    command = models.CharField("команда", max_length=120)
+    command_line = models.CharField("строка запуска", max_length=300)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="command_logs",
+        verbose_name="кто запустил",
+    )
+    started_at = models.DateTimeField("запущено", auto_now_add=True)
+    duration_ms = models.PositiveIntegerField("длительность, мс", default=0)
+    ok = models.BooleanField("успешно", default=False)
+    output = models.TextField("вывод", blank=True)
+
+    class Meta:
+        verbose_name = "запись консоли"
+        verbose_name_plural = "журнал консоли"
+        ordering = ["-started_at"]
+
+    def __str__(self) -> str:
+        return f"{self.command} · {self.started_at:%d.%m.%Y %H:%M}"
+
+
 class Premise(models.Model):
     """Помещение: квартира, нежилое, машиноместо, кладовая."""
 

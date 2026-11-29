@@ -491,6 +491,64 @@ class YandexGeocodeTests(TestCase):
             geocode("несуществующий адрес")
 
 
+class ConsoleTests(TestCase):
+    def setUp(self):
+        self.superuser = get_user_model().objects.create_user(
+            username="console_admin", password="x", is_staff=True, is_superuser=True
+        )
+        self.staff = get_user_model().objects.create_user(
+            username="console_staff", password="x", is_staff=True
+        )
+
+    def test_only_superuser(self):
+        self.client.force_login(self.staff)
+        response = self.client.get("/admin/console/")
+        self.assertEqual(response.status_code, 403)
+
+        self.client.force_login(self.superuser)
+        response = self.client.get("/admin/console/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Обновить структуру базы")
+        self.assertContains(response, "Напоминания об осмотрах")
+
+    def test_unknown_command_rejected(self):
+        from core.models import CommandLog
+
+        self.client.force_login(self.superuser)
+
+        self.client.post("/admin/console/", {"command": "shell", "confirm": "1"}, follow=True)
+
+        self.assertEqual(CommandLog.objects.count(), 0)
+
+    def test_dangerous_command_requires_confirm(self):
+        from core.models import CommandLog
+
+        self.client.force_login(self.superuser)
+
+        self.client.post("/admin/console/", {"command": "migrate"}, follow=True)
+
+        self.assertEqual(CommandLog.objects.count(), 0)
+
+    @patch("core.console.subprocess.run")
+    def test_command_runs_and_logs(self, mocked_run):
+        from core.models import CommandLog
+
+        mocked_run.return_value = Mock(returncode=0, stdout="OK", stderr="")
+        self.client.force_login(self.superuser)
+
+        self.client.post(
+            "/admin/console/",
+            {"command": "migrate", "confirm": "1"},
+            follow=True,
+        )
+
+        log = CommandLog.objects.get()
+        self.assertTrue(log.ok)
+        self.assertEqual(log.command, "migrate")
+        self.assertIn("OK", log.output)
+        self.assertEqual(log.user, self.superuser)
+
+
 class DeskAccessTests(TestCase):
     def setUp(self):
         self.house = House.objects.create(address="ул. Садовая, 52")

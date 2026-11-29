@@ -19,4 +19,7 @@
     <span class="admin-sub">управление домами</span>
   </div>
   <a class="admin-back" href="{% url 'home' %}">← на портал</a>
+  {% if user.is_superuser %}
+    <a class="admin-console" href="{% url 'admin:console' %}">Консоль команд</a>
+  {% endif %}
 {% endblock %}

@@ -145,3 +145,16 @@ input[type=submit], input[type=button], .button, button[type=submit] {
   color: #f8f1e2 !important;
 }
 input[type=submit]:hover, .button:hover { background: #b32828 !important; }
+
+.admin-console {
+  color: #ffd76a !important;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  text-decoration: none;
+  border: 1px solid #ffd76a;
+  border-radius: 2px;
+  padding: 4px 10px;
+  margin-left: 12px;
+}
+.admin-console:hover { background: #ffd76a; color: #8f1d1d !important; }
