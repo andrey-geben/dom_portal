@@ -32,7 +32,7 @@ from video.models import Camera
 
 
 def home(request):
-    """Портал домов: карта OSM и список домов под управлением."""
+    """Портал домов: карта Яндекс.Карт и список домов под управлением."""
     houses = list(House.objects.all())
     markers = [
         {
@@ -84,7 +84,7 @@ def house_detail(request, pk):
 
 @staff_member_required
 def house_new(request):
-    """Добавление дома: поиск в OSM, затем дозаполнение администратором."""
+    """Добавление дома: поиск адреса на карте, затем дозаполнение администратором."""
     context = {}
 
     if request.method == "POST":

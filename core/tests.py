@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -384,6 +384,76 @@ class HouseMapTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(house.data_source, House.Source.OSM)
         self.assertEqual(house.floors, 9)
+
+
+YANDEX_GEOCODE_RESPONSE = {
+    "response": {
+        "GeoObjectCollection": {
+            "featureMember": [
+                {
+                    "GeoObject": {
+                        "Point": {"pos": "59.996349 57.900093"},
+                        "name": "улица Садовая, 52",
+                        "metaDataProperty": {
+                            "GeocoderMetaData": {
+                                "text": "Россия, Нижний Тагил, улица Садовая, 52",
+                                "Address": {
+                                    "postal_code": "622013",
+                                    "Components": [
+                                        {"kind": "locality", "name": "Нижний Тагил"},
+                                        {"kind": "street", "name": "улица Садовая"},
+                                        {"kind": "house", "name": "52"},
+                                    ],
+                                },
+                            }
+                        },
+                    }
+                }
+            ]
+        }
+    }
+}
+
+
+class YandexGeocodeTests(TestCase):
+    def test_without_key_raises(self):
+        from core.geo import GeocodeError, geocode
+
+        with self.assertRaises(GeocodeError):
+            geocode("улица Садовая, 52", "Нижний Тагил")
+
+    @patch("core.geo.requests.get")
+    def test_parses_yandex_response(self, mocked_get):
+        from core.geo import geocode
+
+        mocked_get.return_value = Mock(status_code=200, json=lambda: YANDEX_GEOCODE_RESPONSE)
+
+        portal = PortalSettings.get()
+        portal.yandex_maps_api_key = "test-key"
+        portal.save()
+
+        result = geocode("улица Садовая, 52", "Нижний Тагил")
+
+        self.assertAlmostEqual(result["lat"], 57.900093, places=5)
+        self.assertAlmostEqual(result["lon"], 59.996349, places=5)
+        self.assertEqual(result["city"], "Нижний Тагил")
+        self.assertEqual(result["house_number"], "52")
+        self.assertEqual(result["postcode"], "622013")
+
+    @patch("core.geo.requests.get")
+    def test_empty_result_raises(self, mocked_get):
+        from core.geo import GeocodeError, geocode
+
+        mocked_get.return_value = Mock(
+            status_code=200, json=lambda: {"response": {"GeoObjectCollection": {"featureMember": []}}}
+        )
+
+        portal = PortalSettings.get()
+        portal.yandex_maps_api_key = "test-key"
+        portal.save()
+
+        with self.assertRaises(GeocodeError):
+            geocode("несуществующий адрес")
 
 
 class DeskAccessTests(TestCase):

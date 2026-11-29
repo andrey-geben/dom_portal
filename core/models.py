@@ -21,7 +21,7 @@ class House(models.Model):
 
     class Source(models.TextChoices):
         MANUAL = "manual", "Введено вручную"
-        OSM = "osm", "OpenStreetMap"
+        OSM = "osm", "Яндекс.Карты"
         GIS = "gis", "ГИС ЖКХ"
 
     name = models.CharField("название", max_length=120, default="Дом")

@@ -1,28 +1,40 @@
-"""Геокодирование адресов через OpenStreetMap (Nominatim)."""
+"""Геокодирование адресов через Яндекс.Геокодер."""
 from __future__ import annotations
 
 import requests
+
+from core.models import PortalSettings
 
 
 class GeocodeError(Exception):
     """Адрес не найден или сервис недоступен."""
 
 
-NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-USER_AGENT = "DomPortal/1.0 (TSZH Sadovaya 52)"
+YANDEX_GEOCODER_URL = "https://geocode-maps.yandex.ru/1.x/"
 
 
 def geocode(address: str, city: str = "") -> dict:
-    """Найти координаты и уточнения по адресу."""
+    """Найти координаты и уточнения по адресу через Яндекс.Геокодер."""
     query = ", ".join(part for part in (city.strip(), address.strip()) if part)
     if not query:
         raise GeocodeError("Укажите адрес.")
 
+    api_key = (PortalSettings.get().yandex_maps_api_key or "").strip()
+    if not api_key:
+        raise GeocodeError(
+            "Не задан API-ключ Яндекс.Карт. Добавьте его в админке: Настройки портала → Карта."
+        )
+
     try:
         response = requests.get(
-            NOMINATIM_URL,
-            params={"q": query, "format": "json", "limit": 1, "addressdetails": 1},
-            headers={"User-Agent": USER_AGENT, "Accept-Language": "ru"},
+            YANDEX_GEOCODER_URL,
+            params={
+                "apikey": api_key,
+                "geocode": query,
+                "format": "json",
+                "results": 1,
+                "lang": "ru_RU",
+            },
             timeout=8,
         )
     except requests.RequestException as exc:
@@ -31,18 +43,40 @@ def geocode(address: str, city: str = "") -> dict:
     if response.status_code != 200:
         raise GeocodeError(f"Сервис карт вернул {response.status_code}.")
 
-    results = response.json()
-    if not results:
+    try:
+        members = (
+            response.json()
+            .get("response", {})
+            .get("GeoObjectCollection", {})
+            .get("featureMember", [])
+        )
+    except ValueError as exc:
+        raise GeocodeError("Не удалось разобрать ответ сервиса карт.") from exc
+
+    if not members:
         raise GeocodeError("Адрес не найден. Уточните улицу и номер дома.")
 
-    item = results[0]
-    details = item.get("address", {})
+    geo_object = members[0].get("GeoObject", {})
+    pos = (
+        geo_object.get("Point", {}).get("pos", "")
+    )
+    if not pos:
+        raise GeocodeError("Адрес не найден. Уточните улицу и номер дома.")
+
+    lon_str, lat_str = pos.split(" ")
+    meta = geo_object.get("metaDataProperty", {}).get("GeocoderMetaData", {})
+    address_details = meta.get("Address", {})
+    components = {
+        item.get("kind"): item.get("name")
+        for item in address_details.get("Components", [])
+    }
+
     return {
-        "lat": float(item["lat"]),
-        "lon": float(item["lon"]),
-        "display_name": item.get("display_name", query),
-        "city": details.get("city") or details.get("town") or details.get("village") or city,
-        "postcode": details.get("postcode", ""),
-        "house_number": details.get("house_number", ""),
-        "road": details.get("road") or details.get("pedestrian") or "",
+        "lat": float(lat_str),
+        "lon": float(lon_str),
+        "display_name": meta.get("text") or geo_object.get("name") or query,
+        "city": components.get("locality") or components.get("province") or city,
+        "postcode": address_details.get("postal_code", ""),
+        "house_number": components.get("house", ""),
+        "road": components.get("street", ""),
     }

@@ -169,24 +169,16 @@
       const map = L.map(container, { scrollWheelZoom: false });
       map.attributionControl.setPrefix(false);
 
-      const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
-      }).addTo(map);
+      const tiles = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxZoom: 19,
+          attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — HERE, Garmin'
+        }
+      ).addTo(map);
 
-      let fallbackUsed = false;
-      osm.on("tileerror", function () {
-        if (fallbackUsed) return;
-        fallbackUsed = true;
-        map.removeLayer(osm);
-        L.tileLayer(
-          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-          {
-            maxZoom: 19,
-            attribution:
-              'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
-          }
-        ).addTo(map);
+      tiles.on("tileerror", function () {
+        container.innerHTML = '<div class="map-failed">Карта недоступна — проверьте ключ и связь с сервисом карт.</div>';
       });
 
       const points = [];
