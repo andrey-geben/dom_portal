@@ -79,10 +79,26 @@
     const data = JSON.parse(document.getElementById("markers-data").textContent);
     if (!data.length || !window.L) return;
     const map = L.map("map", { scrollWheelZoom: false });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(map);
+
+    const esri = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        attribution:
+          'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+      }
+    ).addTo(map);
+
+    let fallbackUsed = false;
+    esri.on("tileerror", function () {
+      if (fallbackUsed) return;
+      fallbackUsed = true;
+      map.removeLayer(esri);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+    });
 
     const points = [];
     data.forEach(function (house) {
