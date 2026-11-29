@@ -1,95 +1,106 @@
 {% extends "base.html" %}
 
-{% block title %}{{ house.address|default:"Дом · Портал" }}{% endblock %}
+{% block title %}Дома под управлением · Дом · Портал{% endblock %}
 
 {% block content %}
-{% if house %}
-<section class="hero">
-  <div class="hero-main">
-    <div class="eyebrow">МНОГОКВАРТИРНЫЙ ДОМ · {{ house.management|upper }}</div>
-    <h1>{{ house.address }}</h1>
-    <div class="sub">{{ house.city }}, Свердловская область{% if house.cadastral_number %} · кадастровый номер {{ house.cadastral_number }}{% endif %}</div>
-    <div class="badges">
-      {% if house.year_built %}<div class="badge">Год постройки <b>{{ house.year_built }}</b></div>{% endif %}
-      <div class="badge">Этажей <b>{{ house.floors }}</b></div>
-      <div class="badge">Квартир <b>{{ apartments }}</b></div>
-      <div class="badge">Подъездов <b>{{ house.entrances }}</b></div>
-      {% if house.total_area %}<div class="badge">Площадь <b>{{ house.total_area|floatformat:0 }} м²</b></div>{% endif %}
-    </div>
-  </div>
-  <div class="hero-side">
-    <div class="side-note">
-      <div class="side-note-title">Что это за страница</div>
-      <p>Публичный паспорт дома. Дальше здесь появятся показания, заявки, осмотры и отчёты — сначала
-        для правления, затем для жителей.</p>
-      <a class="btn btn-small side-note-btn" href="{% url 'public_report' %}">Отчёт за месяц →</a>
-    </div>
-  </div>
-</section>
-
-<section class="stats">
-  <div class="stat">
-    <div class="stat-value">{{ apartments }}</div>
-    <div class="stat-label">квартир в доме</div>
-  </div>
-  <div class="stat">
-    <div class="stat-value">{{ premises_total }}</div>
-    <div class="stat-label">помещений в реестре</div>
-  </div>
-  <div class="stat">
-    <div class="stat-value">{{ meters }}</div>
-    <div class="stat-label">приборов учёта</div>
-  </div>
-  <div class="stat">
-    <div class="stat-value">{{ readings }}</div>
-    <div class="stat-label">показаний за период</div>
-  </div>
-</section>
-
-<section class="cards">
-  <div class="card">
-    <h3>Этап 1 — каркас и реестр</h3>
-    <ul class="check">
-      <li class="done">Проект на Django, SQLite, русская локаль</li>
-      <li class="done">Модели: дом, помещения, люди, права собственности</li>
-      <li class="done">Приборы учёта и показания</li>
-      <li class="done">Админка для правления</li>
-      <li class="done">Демо-данные: 97 квартир, 20 приборов</li>
-    </ul>
-  </div>
-  <div class="card">
-    <h3>Этап 2 — показания</h3>
-    <ul class="check">
-      <li>Личный кабинет жителя</li>
-      <li>Ввод показаний с проверкой по предыдущим</li>
-      <li>Напоминания о поверке приборов</li>
-      <li>Выгрузка для УК</li>
-    </ul>
-  </div>
-  <div class="card">
-    <h3>Этап 3 — заявки и осмотры</h3>
-    <ul class="check">
-      <li>Журнал заявок со сроками</li>
-      <li>Чек-листы осмотров, дефекты</li>
-      <li>Фото и акты</li>
-      <li>Отчёты собственникам</li>
-    </ul>
-  </div>
-</section>
-
-<section class="admin-hint">
+<section class="head-row">
   <div>
-    <b>Данные уже можно вести.</b> Реестр дома доступен в админке: помещения, собственники,
-    приборы и показания.
+    <div class="eyebrow">ПОРТАЛ УПРАВЛЕНИЯ ДОМАМИ</div>
+    <h1>Дома под управлением</h1>
+    <div class="sub">Выберите дом на карте или в списке — откроется паспорт и рабочие разделы.</div>
   </div>
-  <a class="btn" href="/admin/">Открыть админку</a>
+  <div class="head-note">
+    Всего домов: <b>{{ houses|length }}</b>
+    {% if user.is_staff %}
+      <div class="head-actions-inline">
+        <a class="btn btn-small" href="{% url 'house_new' %}">Добавить дом</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<section class="map-card">
+  {% if markers %}
+    <div id="map" class="map"></div>
+  {% else %}
+    <div class="map-empty">
+      <b>На карте пока нет домов.</b>
+      <p>Добавьте дом — портал найдёт адрес в OpenStreetMap и подставит координаты.</p>
+      {% if user.is_staff %}
+        <a class="btn" href="{% url 'house_new' %}">Добавить дом</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+
+{% if houses %}
+<section class="house-grid">
+  {% for item in houses %}
+  <a class="house-card" href="{% url 'house_detail' item.pk %}">
+    <div class="house-card-head">
+      <div>
+        <div class="house-city">{{ item.city }}</div>
+        <h3>{{ item.address }}</h3>
+      </div>
+      <span class="house-arrow">→</span>
+    </div>
+    <div class="house-meta">
+      <span>{{ item.floors }} эт.</span>
+      <span>{{ item.entrances }} подъезд</span>
+      <span>{{ item.apartments_count }} кв.</span>
+      {% if item.year_built %}<span>{{ item.year_built }}</span>{% endif %}
+    </div>
+    {% if not item.has_coords %}
+      <div class="house-warn">нет координат — дом не на карте</div>
+    {% endif %}
+  </a>
+  {% endfor %}
 </section>
 {% else %}
 <section class="empty">
-  <h1>Дом ещё не заведён</h1>
-  <p>Создайте дом в админке или выполните <code>python manage.py seed_demo</code>, чтобы загрузить
-    демонстрационные данные по адресу ул. Садовая, 52.</p>
-  <a class="btn" href="/admin/">Перейти в админку</a>
+  <h1>Домов пока нет</h1>
+  <p>Добавьте первый дом: укажите город и адрес, остальное портал подтянет из OpenStreetMap.</p>
+  {% if user.is_staff %}<a class="btn" href="{% url 'house_new' %}">Добавить дом</a>{% endif %}
 </section>
+{% endif %}
+
+{{ markers|json_script:"markers-data" }}
+{% if markers %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  (function () {
+    const data = JSON.parse(document.getElementById("markers-data").textContent);
+    if (!data.length || !window.L) return;
+    const map = L.map("map", { scrollWheelZoom: false });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    const points = [];
+    data.forEach(function (house) {
+      const marker = L.marker([house.lat, house.lon]).addTo(map);
+      marker.bindPopup(
+        '<b>' + house.title + '</b><br>' + house.city +
+        '<br>' + house.floors + ' эт. · ' + house.apartments + ' кв.' +
+        '<br><a href="/house/' + house.id + '/">Открыть паспорт →</a>'
+      );
+      points.push([house.lat, house.lon]);
+    });
+
+    if (points.length === 1) {
+      map.setView(points[0], 17);
+    } else {
+      map.fitBounds(points, { padding: [40, 40] });
+    }
+  })();
+</script>
 {% endif %}
 {% endblock %}

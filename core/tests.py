@@ -1,9 +1,11 @@
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from core.geo import GeocodeError
 from core.models import House, Ownership, Person, Premise, RegistrationRequest
 from meters.models import Meter, Reading
 from meters.services import meter_history, summarize_history
@@ -15,15 +17,22 @@ class HomePageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Дом · Портал")
 
-    def test_home_shows_house_stats(self):
+    def test_house_detail_shows_stats(self):
         house = House.objects.create(address="ул. Садовая, 52")
         Premise.objects.create(house=house, number="1", floor=1, area=40)
         Premise.objects.create(house=house, number="2", floor=1, area=55)
 
-        response = self.client.get(reverse("home"))
+        response = self.client.get(reverse("house_detail", args=[house.pk]))
 
         self.assertContains(response, "ул. Садовая, 52")
         self.assertEqual(response.context["apartments"], 2)
+
+    def test_home_lists_houses(self):
+        House.objects.create(address="ул. Садовая, 52")
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "ул. Садовая, 52")
 
 
 class PhoneLoginTests(TestCase):
@@ -228,3 +237,81 @@ class MeterHistoryTests(TestCase):
         response = self.client.get(reverse("meter_detail", args=[self.meter.pk]))
 
         self.assertEqual(response.status_code, 404)
+
+
+class HouseMapTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(username="map_staff", password="x", is_staff=True)
+
+    def test_home_shows_map_with_coordinates(self):
+        House.objects.create(
+            address="ул. Садовая, 52",
+            latitude="57.900093",
+            longitude="59.996349",
+        )
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, 'id="map"')
+        self.assertContains(response, "57.900093")
+
+    def test_home_without_coordinates(self):
+        House.objects.create(address="ул. Без координат")
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "На карте пока нет домов")
+
+    def test_house_new_requires_staff(self):
+        self.assertEqual(self.client.get(reverse("house_new")).status_code, 302)
+
+    def test_lookup_prefills_coordinates(self):
+        self.client.force_login(self.staff)
+        found = {
+            "lat": 57.9,
+            "lon": 59.99,
+            "display_name": "ул. Садовая, 52",
+            "city": "Нижний Тагил",
+            "postcode": "622013",
+        }
+
+        with patch("core.views.geocode", return_value=found):
+            response = self.client.post(
+                reverse("house_new"),
+                {"action": "lookup", "city": "Нижний Тагил", "address": "Садовая 52"},
+            )
+
+        self.assertContains(response, "Найдено")
+        self.assertContains(response, 'name="latitude" value="57.9"')
+
+    def test_lookup_error_is_shown(self):
+        self.client.force_login(self.staff)
+
+        with patch("core.views.geocode", side_effect=GeocodeError("Адрес не найден")):
+            response = self.client.post(
+                reverse("house_new"),
+                {"action": "lookup", "city": "Нижний Тагил", "address": "нет такого"},
+            )
+
+        self.assertContains(response, "Адрес не найден")
+
+    def test_save_creates_house_with_source(self):
+        self.client.force_login(self.staff)
+
+        response = self.client.post(
+            reverse("house_new"),
+            {
+                "action": "save",
+                "city": "Нижний Тагил",
+                "address": "ул. Садовая, 53",
+                "floors": "9",
+                "entrances": "2",
+                "latitude": "57.9",
+                "longitude": "59.99",
+            },
+        )
+
+        house = House.objects.get(address="ул. Садовая, 53")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(house.data_source, House.Source.OSM)
+        self.assertEqual(house.floors, 9)

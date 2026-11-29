@@ -329,6 +329,27 @@ table.meters .muted { font-size: 11.5px; }
 .report-foot { margin-top: 22px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
 .side-note-btn { margin: 12px 0 0; display: inline-block; }
 
+/* ---------- карта и дома ---------- */
+.map-card { margin: 18px 0 26px; }
+.map { height: 440px; border-radius: 16px; border: 1px solid var(--line); z-index: 0; }
+.map-empty { border: 1px dashed #c9d4e2; border-radius: 16px; padding: 40px 24px; text-align: center; background: #fff; }
+.map-empty p { color: var(--muted); font-size: 13px; margin: 8px 0 16px; }
+.house-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.house-card { display: block; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
+.house-card:hover { border-color: var(--accent); box-shadow: 0 6px 18px rgba(16, 39, 64, .07); }
+.house-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.house-city { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.house-card h3 { margin: 4px 0 10px; font-size: 17px; color: var(--navy); }
+.house-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.house-warn { margin-top: 10px; font-size: 11.5px; color: #a52a2a; }
+.house-arrow { color: var(--accent); font-size: 18px; }
+.head-actions-inline { margin-top: 10px; }
+.found-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px 26px; margin-top: 18px; }
+.found-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.found-coords { font-size: 12.5px; color: var(--muted); margin-bottom: 18px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 18px; }
+.warn-card { border-color: #f0c98b; background: #fffaf0; }
+
 @media print {
   .topbar, .footer, .no-print { display: none !important; }
   body { background: #fff; }

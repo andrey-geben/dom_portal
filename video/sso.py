@@ -2,9 +2,9 @@
 from django.conf import settings
 
 
-def set_vhs_sso(response, username: str, role: str = "admin"):
+def set_vhs_sso(response, username: str, role: str = "admin", secret: str | None = None):
     """Выставить vhs_sso, чтобы VHS-Security открывался без повторного входа."""
-    secret = (getattr(settings, "VHS_SSO_SECRET", "") or "").strip()
+    secret = (secret or getattr(settings, "VHS_SSO_SECRET", "") or "").strip()
     if not secret or not username:
         return response
 

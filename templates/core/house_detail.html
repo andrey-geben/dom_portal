@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}{{ house.address }} · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-main">
+    <div class="eyebrow"><a href="{% url 'home' %}">← Все дома</a></div>
+    <h1>{{ house.address }}</h1>
+    <div class="sub">{{ house.city }}{% if house.cadastral_number %} · кадастровый номер {{ house.cadastral_number }}{% endif %}</div>
+    <div class="badges">
+      {% if house.year_built %}<div class="badge">Год постройки <b>{{ house.year_built }}</b></div>{% endif %}
+      <div class="badge">Этажей <b>{{ house.floors }}</b></div>
+      <div class="badge">Квартир <b>{{ apartments }}</b></div>
+      <div class="badge">Подъездов <b>{{ house.entrances }}</b></div>
+      {% if house.total_area %}<div class="badge">Площадь <b>{{ house.total_area|floatformat:0 }} м²</b></div>{% endif %}
+      {% if house.management %}<div class="badge">Управление <b>{{ house.management }}</b></div>{% endif %}
+    </div>
+  </div>
+  <div class="hero-side">
+    {% if house.has_coords %}
+    <div class="side-note">
+      <div class="side-note-title">Расположение</div>
+      <p>{{ house.latitude|floatformat:5 }}, {{ house.longitude|floatformat:5 }}</p>
+      <a class="btn btn-small side-note-btn" target="_blank" rel="noopener"
+         href="https://www.openstreetmap.org/?mlat={{ house.latitude|unlocalize }}&mlon={{ house.longitude|unlocalize }}#map=18/{{ house.latitude|unlocalize }}/{{ house.longitude|unlocalize }}">
+        Открыть на OSM ↗
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="stats">
+  <div class="stat">
+    <div class="stat-value">{{ apartments }}</div>
+    <div class="stat-label">квартир в доме</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ premises_total }}</div>
+    <div class="stat-label">помещений в реестре</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ meters }}</div>
+    <div class="stat-label">приборов учёта</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ readings }}</div>
+    <div class="stat-label">показаний за период</div>
+  </div>
+</section>
+
+{% if user.is_staff and house.missing_fields %}
+<section class="hint-card warn-card">
+  <b>Паспорт заполнен не полностью.</b>
+  Не хватает: {{ house.missing_fields|join:", " }}.
+  <a href="/admin/core/house/{{ house.pk }}/change/">Дозаполнить в админке →</a>
+</section>
+{% endif %}
+
+<section class="cards">
+  <a class="card card-link" href="{% url 'desk_tickets' %}">
+    <h3>Заявки</h3>
+    <p class="muted">Очередь обращений со сроками, фото и закрытием по акту.</p>
+  </a>
+  <a class="card card-link" href="{% url 'desk_inspections' %}">
+    <h3>Осмотры</h3>
+    <p class="muted">Чек-листы по элементам, дефекты и печатные акты.</p>
+  </a>
+  <a class="card card-link" href="{% url 'desk_report' %}">
+    <h3>Отчёт по дому</h3>
+    <p class="muted">Заявки, дефекты, осмотры и показания за месяц.</p>
+  </a>
+  <a class="card card-link" href="{% url 'desk_cameras' %}">
+    <h3>Камеры</h3>
+    <p class="muted">Реестр камер и живые потоки VHS.</p>
+  </a>
+</section>
+
+<section class="admin-hint">
+  <div>
+    <b>Реестр дома ведётся в админке.</b> Помещения, собственники, приборы учёта и показания.
+  </div>
+  <a class="btn" href="/admin/">Открыть админку</a>
+</section>
+{% endblock %}

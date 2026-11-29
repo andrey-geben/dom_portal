@@ -19,6 +19,10 @@ def normalize_phone(raw: str) -> str:
 class House(models.Model):
     """Многоквартирный дом — корневая сущность системы."""
 
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Введено вручную"
+        OSM = "osm", "OpenStreetMap"
+
     name = models.CharField("название", max_length=120, default="Дом")
     city = models.CharField("город", max_length=80, default="Нижний Тагил")
     address = models.CharField("адрес", max_length=200)
@@ -31,6 +35,11 @@ class House(models.Model):
     wall_material = models.CharField("материал стен", max_length=80, blank=True)
     roof_type = models.CharField("крыша", max_length=80, blank=True)
     management = models.CharField("управление", max_length=120, blank=True)
+    latitude = models.DecimalField("широта", max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField("долгота", max_digits=9, decimal_places=6, null=True, blank=True)
+    data_source = models.CharField(
+        "источник данных", max_length=10, choices=Source.choices, default=Source.MANUAL
+    )
     notes = models.TextField("примечания", blank=True)
     created_at = models.DateTimeField("создан", auto_now_add=True)
     updated_at = models.DateTimeField("обновлён", auto_now=True)
@@ -50,6 +59,48 @@ class House(models.Model):
     @property
     def premises_count(self) -> int:
         return self.premises.count()
+
+    @property
+    def has_coords(self) -> bool:
+        return self.latitude is not None and self.longitude is not None
+
+    @property
+    def missing_fields(self) -> list[str]:
+        """Что администратору нужно дозаполнить после подтягивания из OSM."""
+        checks = [
+            ("cadastral_number", "кадастровый номер"),
+            ("year_built", "год постройки"),
+            ("total_area", "общая площадь"),
+            ("wall_material", "материал стен"),
+            ("roof_type", "крыша"),
+            ("management", "способ управления"),
+        ]
+        return [label for field, label in checks if not getattr(self, field)]
+
+
+class VhsConnection(models.Model):
+    """Настройки подключения дома к контуру VHS. Задаёт администратор."""
+
+    house = models.OneToOneField(
+        House, on_delete=models.CASCADE, related_name="vhs", verbose_name="дом"
+    )
+    is_enabled = models.BooleanField("включена", default=False)
+    streamer_url = models.URLField("VHS-Streamer", blank=True, help_text="например http://127.0.0.1:8100")
+    security_url = models.URLField("VHS-Security", blank=True, help_text="например http://127.0.0.1:8300")
+    api_key = models.CharField("API-Key", max_length=160, blank=True)
+    sso_secret = models.CharField("SSO-секрет", max_length=160, blank=True)
+    updated_at = models.DateTimeField("обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "подключение VHS"
+        verbose_name_plural = "подключения VHS"
+
+    def __str__(self) -> str:
+        return f"VHS · {self.house}"
+
+    @property
+    def is_ready(self) -> bool:
+        return bool(self.is_enabled and self.streamer_url and self.api_key)
 
 
 class Premise(models.Model):

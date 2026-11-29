@@ -11,9 +11,11 @@ from .vhs import VhsError, cameras_for, fetch_streams, import_streams, security_
 
 @staff_member_required
 def desk_cameras(request):
+    house = House.objects.first()
+
     if request.method == "POST" and request.POST.get("action") == "import":
         try:
-            streams = fetch_streams()
+            streams = fetch_streams(house=house)
         except VhsError as exc:
             messages.error(request, str(exc))
         else:
@@ -23,7 +25,7 @@ def desk_cameras(request):
 
     error = None
     try:
-        streams = fetch_streams()
+        streams = fetch_streams(house=house)
     except VhsError as exc:
         streams = []
         error = str(exc)
@@ -43,9 +45,9 @@ def desk_cameras(request):
             "online": sum(1 for row in rows if row["stream"]),
             "total": len(rows),
             "streams_available": len(streams),
-            "security_url": security_url(),
-            "security_ready": security_available(),
-            "house": House.objects.first(),
+            "security_url": security_url(house),
+            "security_ready": security_available(house=house),
+            "house": house,
         },
     )
 
@@ -53,12 +55,13 @@ def desk_cameras(request):
 @login_required
 def my_cameras(request):
     """Камеры для жителя: только свой этаж, первый этаж и парковка."""
+    house = House.objects.first()
     cameras = cameras_for(request.user)
     rows = []
 
     streams_error = None
     try:
-        live = {stream.get("path"): stream for stream in fetch_streams()}
+        live = {stream.get("path"): stream for stream in fetch_streams(house=house)}
     except VhsError as exc:
         live = {}
         streams_error = str(exc)
@@ -78,8 +81,8 @@ def my_cameras(request):
         {
             "rows": rows,
             "streams_error": streams_error,
-            "security_ready": security_available(),
-            "security_url": security_url(),
-            "house": House.objects.first(),
+            "security_ready": security_available(house=house),
+            "security_url": security_url(house),
+            "house": house,
         },
     )

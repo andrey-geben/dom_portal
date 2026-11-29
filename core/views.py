@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from core.forms import PhoneLoginForm, RegistrationForm
+from core.geo import GeocodeError, geocode
 from core.models import House, Person, Premise, RegistrationRequest, normalize_phone
 from core.services import RegistrationError, approve_registration, notify_staff, reject_registration
 from meters.models import Meter, Reading
@@ -22,19 +23,99 @@ from video.models import Camera
 
 
 def home(request):
-    house = House.objects.first()
-    context = {"house": house}
-    if house:
-        premises = house.premises.all()
-        context.update(
-            {
-                "apartments": premises.filter(kind=Premise.Kind.APARTMENT).count(),
-                "premises_total": premises.count(),
-                "meters": Meter.objects.filter(premise__house=house).count(),
-                "readings": Reading.objects.filter(meter__premise__house=house).count(),
-            }
-        )
-    return render(request, "core/home.html", context)
+    """Портал домов: карта OSM и список домов под управлением."""
+    houses = list(House.objects.all())
+    markers = [
+        {
+            "id": house.pk,
+            "title": house.address,
+            "city": house.city,
+            "lat": float(house.latitude),
+            "lon": float(house.longitude),
+            "floors": house.floors,
+            "apartments": house.apartments_count,
+        }
+        for house in houses
+        if house.has_coords
+    ]
+    return render(request, "core/home.html", {"houses": houses, "markers": markers})
+
+
+def house_detail(request, pk):
+    house = get_object_or_404(House, pk=pk)
+    premises = house.premises.all()
+    context = {
+        "house": house,
+        "apartments": premises.filter(kind=Premise.Kind.APARTMENT).count(),
+        "premises_total": premises.count(),
+        "meters": Meter.objects.filter(premise__house=house).count(),
+        "readings": Reading.objects.filter(meter__premise__house=house).count(),
+    }
+    return render(request, "core/house_detail.html", context)
+
+
+@staff_member_required
+def house_new(request):
+    """Добавление дома: поиск в OSM, затем дозаполнение администратором."""
+    context = {}
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        city = (request.POST.get("city") or "").strip()
+        address = (request.POST.get("address") or "").strip()
+
+        if action == "lookup":
+            try:
+                found = geocode(address, city)
+            except GeocodeError as exc:
+                messages.error(request, str(exc))
+            else:
+                context["found"] = found
+                context["city"] = found["city"] or city
+                context["address"] = address
+                messages.success(request, f"Найдено в OSM: {found['display_name']}")
+            context["city"] = context.get("city", city)
+            context["address"] = context.get("address", address)
+
+        elif action == "save":
+            if not address:
+                messages.error(request, "Укажите адрес дома.")
+            else:
+                house = House.objects.create(
+                    name=(request.POST.get("name") or address)[:120],
+                    city=city or "Нижний Тагил",
+                    address=address,
+                    floors=_to_int(request.POST.get("floors"), 1),
+                    entrances=_to_int(request.POST.get("entrances"), 1),
+                    management=(request.POST.get("management") or "")[:120],
+                    latitude=_to_decimal(request.POST.get("latitude")),
+                    longitude=_to_decimal(request.POST.get("longitude")),
+                    data_source=House.Source.OSM if request.POST.get("latitude") else House.Source.MANUAL,
+                )
+                missing = house.missing_fields
+                message = "Дом добавлен."
+                if missing:
+                    message += " Дозаполните паспорт: " + ", ".join(missing) + "."
+                messages.success(request, message)
+                return redirect("house_detail", pk=house.pk)
+
+    return render(request, "core/house_new.html", context)
+
+
+def _to_int(value, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _to_decimal(value):
+    if value in (None, ""):
+        return None
+    try:
+        return Decimal(str(value).replace(",", "."))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
 
 
 def login_view(request):
@@ -49,8 +130,15 @@ def login_view(request):
             login(request, person.user, backend="core.auth.PhoneBackend")
             from video.sso import set_vhs_sso
 
+            house = House.objects.first()
+            connection = getattr(house, "vhs", None) if house else None
             response = redirect(request.GET.get("next") or "my_meters")
-            return set_vhs_sso(response, person.user.username, "admin" if person.user.is_staff else "viewer")
+            return set_vhs_sso(
+                response,
+                person.user.username,
+                "admin" if person.user.is_staff else "viewer",
+                secret=connection.sso_secret if connection and connection.sso_secret else None,
+            )
         form.add_error("phone", "Номер не найден. Обратитесь в правление ТСЖ.")
 
     return render(request, "core/login.html", {"form": form, "house": House.objects.first()})

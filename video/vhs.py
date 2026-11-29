@@ -18,15 +18,34 @@ _security_cache: tuple[float, bool] | None = None
 SECURITY_CACHE_SECONDS = 30
 
 
-def _base() -> tuple[str, str]:
-    base = (getattr(settings, "VHS_STREAMER_URL", "") or "").rstrip("/")
-    key = getattr(settings, "VHS_API_KEY", "") or ""
+def _config(house=None) -> tuple[str, str, str, str]:
+    """Настройки VHS: приоритет — подключение дома, иначе глобальные."""
+    if house is not None:
+        connection = getattr(house, "vhs", None)
+        if connection is not None and connection.is_ready:
+            return (
+                connection.streamer_url.rstrip("/"),
+                connection.api_key,
+                connection.security_url.rstrip("/"),
+                connection.sso_secret,
+            )
+
+    return (
+        (getattr(settings, "VHS_STREAMER_URL", "") or "").rstrip("/"),
+        getattr(settings, "VHS_API_KEY", "") or "",
+        (getattr(settings, "VHS_SECURITY_URL", "") or "").rstrip("/"),
+        getattr(settings, "VHS_SSO_SECRET", "") or "",
+    )
+
+
+def _base(house=None) -> tuple[str, str]:
+    base, key, _, _ = _config(house)
     return base, key
 
 
-def fetch_streams(timeout: float = 3.0) -> list[dict]:
+def fetch_streams(timeout: float = 3.0, house=None) -> list[dict]:
     """Список потоков из VHS-Streamer: path, camera_id, camera_name, webrtc_url."""
-    base, key = _base()
+    base, key = _base(house)
     if not base or not key:
         raise VhsError("Интеграция с VHS не настроена: задайте VHS_STREAMER_URL и VHS_API_KEY.")
 
@@ -46,15 +65,15 @@ def fetch_streams(timeout: float = 3.0) -> list[dict]:
     return payload.get("streams", [])
 
 
-def security_url() -> str:
-    return (getattr(settings, "VHS_SECURITY_URL", "") or "").rstrip("/")
+def security_url(house=None) -> str:
+    return _config(house)[2]
 
 
-def security_available(timeout: float = 1.5) -> bool:
+def security_available(timeout: float = 1.5, house=None) -> bool:
     """Подключён ли модуль VHS-Security. Без него портал работает как обычно."""
     global _security_cache
 
-    url = security_url()
+    url = security_url(house)
     if not url:
         return False
 

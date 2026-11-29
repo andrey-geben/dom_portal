@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import House, Ownership, Person, Premise, RegistrationRequest
+from .models import House, Ownership, Person, Premise, RegistrationRequest, VhsConnection
 
 
 class OwnershipInline(admin.TabularInline):
@@ -9,11 +9,34 @@ class OwnershipInline(admin.TabularInline):
     autocomplete_fields = ["person"]
 
 
+class VhsConnectionInline(admin.StackedInline):
+    model = VhsConnection
+    extra = 0
+    can_delete = False
+    verbose_name = "подключение VHS"
+    verbose_name_plural = "Подключение VHS (API-Key задаёт администратор)"
+    fields = ("is_enabled", "streamer_url", "security_url", "api_key", "sso_secret")
+
+
 @admin.register(House)
 class HouseAdmin(admin.ModelAdmin):
-    list_display = ("address", "city", "year_built", "floors", "entrances", "premises_count")
+    list_display = ("address", "city", "year_built", "floors", "entrances", "premises_count", "data_source")
     search_fields = ("address", "cadastral_number")
-    list_filter = ("city",)
+    list_filter = ("city", "data_source")
+    inlines = [VhsConnectionInline]
+    fieldsets = (
+        ("Адрес и расположение", {
+            "fields": ("name", "city", "address", "latitude", "longitude", "data_source"),
+        }),
+        ("Паспорт", {
+            "fields": (
+                "cadastral_number", "year_built", "floors", "entrances",
+                "total_area", "living_area", "wall_material", "roof_type", "management",
+            ),
+        }),
+        ("Служебное", {"fields": ("notes", "created_at", "updated_at"), "classes": ("collapse",)}),
+    )
+    readonly_fields = ("created_at", "updated_at")
 
 
 @admin.register(Premise)

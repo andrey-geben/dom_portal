@@ -12,6 +12,8 @@ from video import views as video_views
 
 urlpatterns = [
     path("", core_views.home, name="home"),
+    path("house/<int:pk>/", core_views.house_detail, name="house_detail"),
+    path("desk/houses/new/", core_views.house_new, name="house_new"),
     path("login/", core_views.login_view, name="login"),
     path("register/", core_views.register, name="register"),
     path("desk/", core_views.desk, name="desk"),

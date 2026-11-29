@@ -47,6 +47,9 @@ class Command(BaseCommand):
                 wall_material="блочные",
                 roof_type="плоская",
                 management="ТСЖ «На садовой»",
+                latitude="57.900093",
+                longitude="59.996349",
+                data_source=House.Source.OSM,
             ),
         )
         self.stdout.write(f"Дом: {house}")

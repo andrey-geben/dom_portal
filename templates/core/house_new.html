@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}Добавить дом · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'home' %}">← Все дома</a></div>
+    <h1>Добавить дом</h1>
+    <div class="sub">Введите адрес — портал найдёт дом в OpenStreetMap, остальное дозаполните.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<section class="form-card">
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    <div class="form-row">
+      <label class="field-label" for="city">Город</label>
+      <input class="input" id="city" name="city" maxlength="80" value="{{ city|default:'Нижний Тагил' }}">
+    </div>
+    <div class="form-row">
+      <label class="field-label" for="address">Адрес: улица и номер дома</label>
+      <input class="input" id="address" name="address" maxlength="200"
+             value="{{ address|default:'' }}" placeholder="улица Садовая, 52" required>
+    </div>
+    <button class="btn btn-wide" type="submit" name="action" value="lookup">Найти в OpenStreetMap</button>
+  </form>
+</section>
+
+{% if found %}
+<section class="found-card">
+  <div class="found-head">
+    <span class="chip chip-done">Найдено</span>
+    <b>{{ found.display_name }}</b>
+  </div>
+  <div class="found-coords">
+    Координаты: {{ found.lat|floatformat:5 }}, {{ found.lon|floatformat:5 }}
+    {% if found.postcode %} · индекс {{ found.postcode }}{% endif %}
+  </div>
+
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    <input type="hidden" name="city" value="{{ city }}">
+    <input type="hidden" name="address" value="{{ address }}">
+    <input type="hidden" name="latitude" value="{{ found.lat|unlocalize }}">
+    <input type="hidden" name="longitude" value="{{ found.lon|unlocalize }}">
+
+    <div class="form-grid">
+      <div class="form-row">
+        <label class="field-label" for="name">Название в портале</label>
+        <input class="input" id="name" name="name" maxlength="120" value="{{ address }}">
+      </div>
+      <div class="form-row">
+        <label class="field-label" for="floors">Этажей</label>
+        <input class="input" id="floors" name="floors" type="number" min="1" max="60" value="1">
+      </div>
+      <div class="form-row">
+        <label class="field-label" for="entrances">Подъездов</label>
+        <input class="input" id="entrances" name="entrances" type="number" min="1" max="30" value="1">
+      </div>
+      <div class="form-row">
+        <label class="field-label" for="management">Управление</label>
+        <input class="input" id="management" name="management" maxlength="120" placeholder="ТСЖ «На садовой»">
+      </div>
+    </div>
+
+    <button class="btn btn-wide" type="submit" name="action" value="save">Сохранить дом</button>
+  </form>
+</section>
+{% else %}
+<section class="hint-card">
+  <b>Что подтянется автоматически.</b> Координаты, город и индекс из OpenStreetMap.
+  Год постройки, кадастровый номер, площади, материал стен и способ управления в OSM обычно отсутствуют —
+  их портал попросит дозаполнить после создания дома.
+</section>
+{% endif %}
+{% endblock %}
