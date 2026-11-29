@@ -60,6 +60,12 @@ class Command(BaseCommand):
         self.stdout.write("Собственники: 8 (с доступом по телефону)")
 
         meters_created = 0
+        verify_dates = [
+            date(2020, 6, 1),    # поверка просрочена
+            date(2020, 12, 20),  # истекает в течение 30 дней
+            date(2021, 1, 20),   # истекает в течение 60 дней
+            date(2024, 5, 1),    # в порядке
+        ]
         for number in range(1, 11):
             premise = Premise.objects.get(house=house, number=str(number))
             for kind, prefix in ((Meter.Kind.COLD_WATER, "HVS"), (Meter.Kind.HOT_WATER, "GVS")):
@@ -70,7 +76,7 @@ class Command(BaseCommand):
                         kind=kind,
                         model_name="Демо-счётчик",
                         installed_on=date(2019, 5, 1),
-                        verified_on=date(2024, 5, 1),
+                        verified_on=verify_dates[(number - 1) % 4],
                         mpi_months=72,
                         location="санузел",
                     ),

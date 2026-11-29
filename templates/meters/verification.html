@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Поверки приборов · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow">ПРАВЛЕНИЕ · ПОВЕРКИ</div>
+    <h1>Поверка приборов учёта</h1>
+  </div>
+  <div class="head-note">На {{ today|date:"d.m.Y" }} требуют внимания: <b>{{ total }}</b></div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+{% if total %}
+<form method="post" class="action-row">
+  {% csrf_token %}
+  <div class="action-text">
+    Напоминания уходят собственникам по email и дублируются в консоль. Повторная отправка
+    по тому же прибору и сроку не создаёт дублей.
+  </div>
+  <button class="btn" type="submit">Отправить напоминания</button>
+</form>
+
+{% for group in groups %}
+  {% if group.items %}
+  <section class="group">
+    <div class="group-head">
+      <h2>{{ group.title }}</h2>
+      <span class="group-count">{{ group.items|length }}</span>
+      <span class="group-hint">{{ group.hint }}</span>
+    </div>
+    <div class="table-card">
+      <table class="meters">
+        <thead>
+          <tr>
+            <th>Прибор</th>
+            <th>Помещение</th>
+            <th>Собственник</th>
+            <th>Поверка до</th>
+            <th>Дней</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in group.items %}
+          <tr>
+            <td>
+              {{ item.meter.get_kind_display }}
+              <div class="muted">{{ item.meter.serial }}</div>
+            </td>
+            <td><b>кв. {{ item.meter.premise.number }}</b></td>
+            <td>
+              {% if item.owner %}
+                {{ item.owner.full_name }}
+                <div class="muted">{{ item.owner.email|default:"нет email" }}</div>
+              {% else %}
+                <span class="muted">не найден</span>
+              {% endif %}
+            </td>
+            <td>{{ item.meter.next_verification|date:"d.m.Y" }}</td>
+            <td>
+              {% if item.days < 0 %}
+                <span class="state state-expired">{{ item.days }}</span>
+              {% else %}
+                {{ item.days }}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+{% endfor %}
+
+{% else %}
+<section class="empty">
+  <h1>Всё в порядке</h1>
+  <p>Ближайшие 60 дней ни у одного прибора не истекает поверка.</p>
+</section>
+{% endif %}
+
+<section class="hint-card">
+  <b>Как это работает.</b> Команда <code>python manage.py send_verification_reminders</code> делает то же самое
+  по расписанию — её можно поставить в планировщик на утро. Ключ <code>--dry-run</code> показывает список,
+  никому не отправляя письма.
+</section>
+{% endblock %}

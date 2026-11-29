@@ -74,6 +74,13 @@ class Meter(models.Model):
             "ok": "в порядке",
         }[self.verification_state]
 
+    @property
+    def days_to_verification(self) -> int | None:
+        nxt = self.next_verification
+        if not nxt:
+            return None
+        return (nxt - date.today()).days
+
 
 class Reading(models.Model):
     """Показание прибора за расчётный период."""
@@ -107,3 +114,40 @@ class Reading(models.Model):
 
     def __str__(self) -> str:
         return f"{self.meter} — {self.period:%m.%Y}: {self.value}"
+
+
+class VerificationNotice(models.Model):
+    """Отправленное напоминание о поверке — защита от дублей."""
+
+    class Kind(models.TextChoices):
+        DUE_60 = "due_60", "За 60 дней"
+        DUE_30 = "due_30", "За 30 дней"
+        EXPIRED = "expired", "Просрочена"
+
+    meter = models.ForeignKey(Meter, on_delete=models.CASCADE, related_name="notices", verbose_name="прибор")
+    kind = models.CharField("вид", max_length=20, choices=Kind.choices)
+    verification_date = models.DateField("дата поверки")
+    channel = models.CharField("канал", max_length=20, default="console")
+    recipient = models.ForeignKey(
+        "core.Person",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="verification_notices",
+        verbose_name="получатель",
+    )
+    sent_at = models.DateTimeField("отправлено", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "напоминание о поверке"
+        verbose_name_plural = "напоминания о поверке"
+        ordering = ["-sent_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["meter", "kind", "verification_date"],
+                name="uniq_notice_per_meter_kind_date",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.meter} · {self.get_kind_display()} · {self.verification_date:%d.%m.%Y}"

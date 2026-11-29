@@ -63,6 +63,8 @@ TSZH/
 python manage.py seed_demo      # демо-данные: дом, 97 квартир, приборы
 python manage.py test           # тесты
 python manage.py check          # проверка конфигурации
+python manage.py send_verification_reminders --dry-run   # показать, кому пора на поверку
+python manage.py send_verification_reminders             # разослать напоминания
 ```
 
 ## Переменные окружения

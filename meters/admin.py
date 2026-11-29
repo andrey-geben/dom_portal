@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Meter, Reading
+from .models import Meter, Reading, VerificationNotice
 
 
 @admin.register(Meter)
@@ -18,3 +18,11 @@ class ReadingAdmin(admin.ModelAdmin):
     search_fields = ("meter__serial", "meter__premise__number")
     autocomplete_fields = ["meter"]
     date_hierarchy = "period"
+
+
+@admin.register(VerificationNotice)
+class VerificationNoticeAdmin(admin.ModelAdmin):
+    list_display = ("meter", "kind", "verification_date", "recipient", "channel", "sent_at")
+    list_filter = ("kind", "channel")
+    search_fields = ("meter__serial", "recipient__full_name")
+    date_hierarchy = "sent_at"

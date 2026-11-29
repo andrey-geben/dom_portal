@@ -88,3 +88,7 @@ LOGOUT_REDIRECT_URL = "/"
 
 # Максимальный месячный расход по одному прибору — защита от опечатки.
 MAX_MONTHLY_DELTA = 100
+
+# Письма в разработке печатаются в консоль. На продакшне — SMTP.
+EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_FROM_EMAIL", "portal@sadovaya52.ru")

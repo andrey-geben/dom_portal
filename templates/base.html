@@ -17,10 +17,11 @@
     <a href="#" title="Следующий этап">Осмотры</a>
     <a href="#" title="Следующий этап">Отчёты</a>
     <a href="#" title="Следующий этап">Камеры</a>
+    {% if user.is_staff %}<a href="{% url 'verification' %}">Поверки</a>{% endif %}
   </nav>
   <div class="topbar-user">
     {% if user.is_authenticated %}
-      <span class="topbar-name">{{ user.person.full_name|default:user.username }}</span>
+      <span class="topbar-name">{{ user.person.full_name|default:user.get_full_name|default:user.username }}</span>
       <a href="{% url 'logout' %}">Выйти</a>
     {% else %}
       <a href="{% url 'login' %}">Вход для жителя</a>
