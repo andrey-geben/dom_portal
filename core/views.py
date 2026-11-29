@@ -53,6 +53,9 @@ def home(request):
             "houses": houses,
             "markers": markers,
             "house": houses[0] if houses else None,
+            "companies": sorted(
+                {house.management.strip() for house in houses if house.management.strip()}
+            ),
             "yandex_key": PortalSettings.get().yandex_maps_api_key,
         },
     )
