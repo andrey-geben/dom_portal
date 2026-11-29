@@ -277,8 +277,9 @@ table.meters .muted { font-size: 11.5px; }
 .sev-medium { background: var(--accent-soft); color: var(--accent); }
 .sev-high { background: #fff1dc; color: #b26b00; }
 .sev-critical { background: #fdecec; color: #a52a2a; }
-.head-actions { margin-bottom: 16px; }
+.head-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
 .head-actions .btn { margin: 0; }
+.inline-form { display: flex; gap: 10px; align-items: center; margin: 0; }
 
 /* ---------- акт осмотра ---------- */
 .act { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 34px 38px; box-shadow: 0 2px 10px rgba(16, 39, 64, .04); }
