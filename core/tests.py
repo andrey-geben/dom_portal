@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from core.models import House, Ownership, Person, Premise, RegistrationRequest
 from meters.models import Meter, Reading
+from meters.services import meter_history, summarize_history
 
 
 class HomePageTests(TestCase):
@@ -166,3 +167,47 @@ class RegistrationTests(TestCase):
         registration.refresh_from_db()
         self.assertEqual(registration.status, RegistrationRequest.Status.REJECTED)
         self.assertFalse(Person.objects.filter(phone_normalized="+79000000042").exists())
+
+
+class MeterHistoryTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+        self.user = get_user_model().objects.create_user(username="+79000000005")
+        self.person = Person.objects.create(full_name="Орлов О. О.", phone="+7 900 000-00-05", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+        self.meter = Meter.objects.create(premise=self.premise, kind=Meter.Kind.COLD_WATER, serial="HVS-0005")
+        for period, value in (
+            (date(2026, 8, 1), 100),
+            (date(2026, 9, 1), 110),
+            (date(2026, 10, 1), 120),
+            (date(2026, 11, 1), 170),
+        ):
+            Reading.objects.create(meter=self.meter, period=period, value=value)
+
+    def test_deltas_and_anomaly(self):
+        summary = summarize_history(meter_history(self.meter))
+
+        deltas = [row["delta"] for row in summary["rows"]]
+        self.assertEqual(deltas[0], None)
+        self.assertEqual(deltas[1:], [10, 10, 50])
+        self.assertTrue(summary["rows"][-1]["anomaly"])
+        self.assertFalse(summary["rows"][1]["anomaly"])
+        self.assertEqual(summary["anomalies"], 1)
+
+    def test_page_shows_history(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("meter_detail", args=[self.meter.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "HVS-0005")
+        self.assertContains(response, "аномалия")
+
+    def test_foreign_meter_not_found(self):
+        other_user = get_user_model().objects.create_user(username="+79000000006")
+        self.client.force_login(other_user)
+
+        response = self.client.get(reverse("meter_detail", args=[self.meter.pk]))
+
+        self.assertEqual(response.status_code, 404)

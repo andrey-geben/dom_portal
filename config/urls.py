@@ -12,6 +12,7 @@ urlpatterns = [
     path("logout/", core_views.logout_view, name="logout"),
     path("my/", core_views.my_meters, name="my_meters"),
     path("my/reading/", core_views.submit_reading, name="submit_reading"),
+    path("my/meter/<int:pk>/", core_views.meter_detail, name="meter_detail"),
     path("verification/", meter_views.verification, name="verification"),
     path("admin/", admin.site.urls),
 ]

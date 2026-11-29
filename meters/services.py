@@ -1,5 +1,7 @@
 """Логика напоминаний о поверке приборов учёта."""
+import statistics
 from datetime import date
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.mail import send_mail
@@ -115,3 +117,62 @@ def send_reminders(today: date | None = None, dry_run: bool = False) -> dict:
         )
 
     return {"sent": sent, "skipped": skipped, "details": details, "today": today}
+
+
+def meter_history(meter: Meter) -> list[dict]:
+    """Показания по возрастанию периода с расходом между соседними месяцами."""
+    readings = list(meter.readings.order_by("period"))
+    rows = []
+    previous = None
+
+    for reading in readings:
+        delta = None
+        if previous is not None:
+            delta = reading.value - previous.value
+        rows.append(
+            {
+                "reading": reading,
+                "delta": delta,
+                "anomaly": False,
+                "percent": 0,
+            }
+        )
+        previous = reading
+
+    return rows
+
+
+def summarize_history(rows: list[dict], months: int = 12, factor: int = 3) -> dict:
+    """Средний расход, медиана, отметки аномалий и данные для графика."""
+    deltas = [row["delta"] for row in rows if row["delta"] is not None and row["delta"] >= 0]
+
+    average = None
+    median = None
+    if deltas:
+        average = sum(deltas, Decimal("0")) / len(deltas)
+        median = Decimal(str(statistics.median(deltas)))
+
+    if median and median > 0:
+        for row in rows:
+            delta = row["delta"]
+            if delta is not None and delta > median * factor:
+                row["anomaly"] = True
+
+    recent = rows[-months:]
+    shares = [row["delta"] for row in recent if row["delta"] is not None and row["delta"] > 0]
+    max_delta = max(shares) if shares else Decimal("0")
+
+    for row in recent:
+        delta = row["delta"]
+        if delta is not None and max_delta > 0 and delta > 0:
+            row["percent"] = max(4, round(float(delta) / float(max_delta) * 100))
+
+    return {
+        "rows": rows,
+        "recent": recent,
+        "average": average,
+        "median": median,
+        "max_delta": max_delta,
+        "count": len(rows),
+        "anomalies": sum(1 for row in rows if row["anomaly"]),
+    }

@@ -36,7 +36,7 @@
         <td><b>кв. {{ row.meter.premise.number }}</b></td>
         <td>
           {{ row.meter.get_kind_display }}
-          <div class="muted">{{ row.meter.serial }}</div>
+          <div class="muted"><a href="{% url 'meter_detail' row.meter.id %}">{{ row.meter.serial }}</a> · история</div>
         </td>
         <td>
           {% if row.last %}

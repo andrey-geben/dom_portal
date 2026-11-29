@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}{{ meter.serial }} · история · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_meters' %}">← Мои приборы</a></div>
+    <h1>{{ meter.get_kind_display }} · {{ meter.serial }}</h1>
+    <div class="sub">кв. {{ meter.premise.number }}{% if meter.model_name %} · {{ meter.model_name }}{% endif %}</div>
+  </div>
+  <div class="head-note">
+    Поверка до {{ next_verification|date:"d.m.Y"|default:"—" }}
+    <div class="state state-{{ meter.verification_state }}">{{ meter.verification_label }}</div>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="stat">
+    <div class="stat-value">
+      {% if summary.median %}{{ summary.median|floatformat:"-2" }}{% else %}—{% endif %}
+    </div>
+    <div class="stat-label">типичный расход (медиана)</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ summary.count }}</div>
+    <div class="stat-label">показаний в истории</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">
+      {% if last_row %}{{ last_row.reading.value|floatformat:"-3" }}{% else %}—{% endif %}
+    </div>
+    <div class="stat-label">последнее показание</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value {% if summary.anomalies %}text-warn{% endif %}">{{ summary.anomalies }}</div>
+    <div class="stat-label">месяцев с аномалией</div>
+  </div>
+</section>
+
+{% if summary.recent|length > 1 %}
+<section class="chart-card">
+  <div class="chart-head">
+    <h3>Расход по месяцам</h3>
+    <span class="muted">оранжевым — подозрительный скачок</span>
+  </div>
+  <div class="chart">
+    {% for row in summary.recent %}
+      {% if row.delta is not None %}
+      <div class="chart-col" title="{{ row.reading.period|date:'m.Y' }}: {{ row.delta|floatformat:'-3' }}">
+        <div class="chart-bar {% if row.anomaly %}hot{% endif %}" style="height: {{ row.percent }}%"></div>
+        <div class="chart-label">{{ row.reading.period|date:"m.y" }}</div>
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>Период</th>
+        <th>Показание</th>
+        <th>Расход</th>
+        <th>Источник</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in summary.rows reversed %}
+      <tr>
+        <td>{{ row.reading.period|date:"m.Y" }}</td>
+        <td>{{ row.reading.value|floatformat:"-3" }}</td>
+        <td>
+          {% if row.delta is not None %}
+            {{ row.delta|floatformat:"-3" }}
+          {% else %}
+            <span class="muted">первое</span>
+          {% endif %}
+        </td>
+        <td><span class="muted">{{ row.reading.get_source_display }}</span></td>
+        <td>
+          {% if row.anomaly %}<span class="chip chip-warn">аномалия</span>{% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="muted">Показаний пока нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="hint-card">
+  <b>Как считать.</b> Расход — разница между соседними показаниями. Аномалия отмечается, если расход
+  больше медианы прошлых месяцев более чем в три раза: это повод проверить, не перепутаны ли цифры
+  или не подтекает ли сантехника.
+</section>
+{% endblock %}

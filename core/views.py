@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -14,6 +14,7 @@ from core.forms import PhoneLoginForm, RegistrationForm
 from core.models import House, Person, Premise, RegistrationRequest, normalize_phone
 from core.services import RegistrationError, approve_registration, notify_staff, reject_registration
 from meters.models import Meter, Reading
+from meters.services import meter_history, summarize_history
 
 
 def home(request):
@@ -135,6 +136,27 @@ def my_meters(request):
         request,
         "core/my_meters.html",
         {"rows": rows, "period": period, "house": House.objects.first()},
+    )
+
+
+@login_required
+def meter_detail(request, pk):
+    meter = get_object_or_404(Meter.objects.select_related("premise"), pk=pk)
+
+    if not meter.premise.ownerships.filter(person__user=request.user).exists():
+        raise Http404("Прибор не найден")
+
+    summary = summarize_history(meter_history(meter))
+    return render(
+        request,
+        "core/meter_detail.html",
+        {
+            "meter": meter,
+            "summary": summary,
+            "last_row": summary["recent"][-1] if summary["recent"] else None,
+            "next_verification": meter.next_verification,
+            "house": House.objects.first(),
+        },
     )
 
 

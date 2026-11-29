@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
 from core.models import House, Ownership, Person, Premise, RegistrationRequest
-from meters.models import Meter, Reading
+from meters.models import Meter, Reading, add_months
 
 
 class Command(BaseCommand):
@@ -86,13 +86,24 @@ class Command(BaseCommand):
 
         period = date.today().replace(day=1)
         readings = 0
-        for meter in Meter.objects.all()[:6]:
-            _, was_created = Reading.objects.get_or_create(
-                meter=meter,
-                period=period,
-                defaults=dict(value=100 + meter.id, source=Reading.Source.ADMIN, status=Reading.Status.CONFIRMED),
-            )
-            readings += int(was_created)
+        for index, meter in enumerate(Meter.objects.order_by("id")[:6], start=1):
+            value = 100 + index * 10
+            for back in range(5, -1, -1):
+                month = add_months(period, -back)
+                step = 2 + (index % 3)
+                if index == 1 and back == 2:
+                    step = 45  # демонстрационная аномалия
+                value += step
+                _, was_created = Reading.objects.update_or_create(
+                    meter=meter,
+                    period=month,
+                    defaults=dict(
+                        value=value,
+                        source=Reading.Source.ADMIN,
+                        status=Reading.Status.CONFIRMED,
+                    ),
+                )
+                readings += int(was_created)
         self.stdout.write(f"Показаний создано: {readings}")
 
         demo_requests = [
