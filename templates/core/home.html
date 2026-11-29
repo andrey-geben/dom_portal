@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}{{ house.address|default:"Дом · Портал" }}{% endblock %}
+
+{% block content %}
+{% if house %}
+<section class="hero">
+  <div class="hero-main">
+    <div class="eyebrow">МНОГОКВАРТИРНЫЙ ДОМ · {{ house.management|upper }}</div>
+    <h1>{{ house.address }}</h1>
+    <div class="sub">{{ house.city }}, Свердловская область{% if house.cadastral_number %} · кадастровый номер {{ house.cadastral_number }}{% endif %}</div>
+    <div class="badges">
+      {% if house.year_built %}<div class="badge">Год постройки <b>{{ house.year_built }}</b></div>{% endif %}
+      <div class="badge">Этажей <b>{{ house.floors }}</b></div>
+      <div class="badge">Квартир <b>{{ apartments }}</b></div>
+      <div class="badge">Подъездов <b>{{ house.entrances }}</b></div>
+      {% if house.total_area %}<div class="badge">Площадь <b>{{ house.total_area|floatformat:0 }} м²</b></div>{% endif %}
+    </div>
+  </div>
+  <div class="hero-side">
+    <div class="side-note">
+      <div class="side-note-title">Что это за страница</div>
+      <p>Публичный паспорт дома. Дальше здесь появятся показания, заявки, осмотры и отчёты — сначала
+        для правления, затем для жителей.</p>
+    </div>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="stat">
+    <div class="stat-value">{{ apartments }}</div>
+    <div class="stat-label">квартир в доме</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ premises_total }}</div>
+    <div class="stat-label">помещений в реестре</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ meters }}</div>
+    <div class="stat-label">приборов учёта</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">{{ readings }}</div>
+    <div class="stat-label">показаний за период</div>
+  </div>
+</section>
+
+<section class="cards">
+  <div class="card">
+    <h3>Этап 1 — каркас и реестр</h3>
+    <ul class="check">
+      <li class="done">Проект на Django, SQLite, русская локаль</li>
+      <li class="done">Модели: дом, помещения, люди, права собственности</li>
+      <li class="done">Приборы учёта и показания</li>
+      <li class="done">Админка для правления</li>
+      <li class="done">Демо-данные: 97 квартир, 20 приборов</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Этап 2 — показания</h3>
+    <ul class="check">
+      <li>Личный кабинет жителя</li>
+      <li>Ввод показаний с проверкой по предыдущим</li>
+      <li>Напоминания о поверке приборов</li>
+      <li>Выгрузка для УК</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Этап 3 — заявки и осмотры</h3>
+    <ul class="check">
+      <li>Журнал заявок со сроками</li>
+      <li>Чек-листы осмотров, дефекты</li>
+      <li>Фото и акты</li>
+      <li>Отчёты собственникам</li>
+    </ul>
+  </div>
+</section>
+
+<section class="admin-hint">
+  <div>
+    <b>Данные уже можно вести.</b> Реестр дома доступен в админке: помещения, собственники,
+    приборы и показания.
+  </div>
+  <a class="btn" href="/admin/">Открыть админку</a>
+</section>
+{% else %}
+<section class="empty">
+  <h1>Дом ещё не заведён</h1>
+  <p>Создайте дом в админке или выполните <code>python manage.py seed_demo</code>, чтобы загрузить
+    демонстрационные данные по адресу ул. Садовая, 52.</p>
+  <a class="btn" href="/admin/">Перейти в админку</a>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Дом · Портал{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="/"><span>ДОМ</span> · ПОРТАЛ</a>
+  {% if house %}<div class="topbar-addr">{{ house.city }} · {{ house.address }}</div>{% endif %}
+  <nav class="nav">
+    <a class="on" href="/">Главная</a>
+    <a href="#" title="Следующий этап">Показания</a>
+    <a href="#" title="Следующий этап">Заявки</a>
+    <a href="#" title="Следующий этап">Осмотры</a>
+    <a href="#" title="Следующий этап">Отчёты</a>
+    <a href="#" title="Следующий этап">Камеры</a>
+  </nav>
+  <div class="topbar-user"><a href="/admin/">Вход для правления</a></div>
+</header>
+
+<main class="page">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <span>ТСЖ «На садовой» · Нижний Тагил</span>
+  <span>Прототип · {% now "Y" %} · данные демонстрационные</span>
+</footer>
+</body>
+</html>

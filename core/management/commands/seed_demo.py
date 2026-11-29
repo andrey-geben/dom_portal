@@ -1,0 +1,83 @@
+"""Демо-данные: дом Садовая 52, 97 квартир, приборы и показания."""
+from datetime import date
+
+from django.core.management.base import BaseCommand
+
+from core.models import House, Ownership, Person, Premise
+from meters.models import Meter, Reading
+
+
+class Command(BaseCommand):
+    help = "Создаёт демонстрационные данные дома (идемпотентно)"
+
+    def handle(self, *args, **options):
+        house, _ = House.objects.update_or_create(
+            address="ул. Садовая, 52",
+            defaults=dict(
+                name="ТСЖ «На садовой»",
+                city="Нижний Тагил",
+                cadastral_number="66:56:0601008:500",
+                year_built=2003,
+                floors=14,
+                entrances=1,
+                total_area="6216.13",
+                living_area="6267.98",
+                wall_material="блочные",
+                roof_type="плоская",
+                management="ТСЖ «На садовой»",
+            ),
+        )
+        self.stdout.write(f"Дом: {house}")
+
+        created = 0
+        for number in range(1, 98):
+            floor = (number - 1) // 7 + 1
+            area = 32 + (number % 7) * 7
+            rooms = 1 + number % 3
+            _, was_created = Premise.objects.update_or_create(
+                house=house,
+                number=str(number),
+                defaults=dict(kind=Premise.Kind.APARTMENT, floor=floor, area=area, rooms=rooms),
+            )
+            created += int(was_created)
+        self.stdout.write(f"Помещений создано: {created}, всего: {house.premises.count()}")
+
+        for i in range(1, 9):
+            person, _ = Person.objects.update_or_create(
+                full_name=f"Собственник {i}",
+                defaults=dict(phone=f"+7 900 000-00-{i:02d}", email=f"owner{i}@example.ru"),
+            )
+            premise = Premise.objects.get(house=house, number=str(i))
+            Ownership.objects.get_or_create(premise=premise, person=person, defaults=dict(is_owner=True))
+        self.stdout.write("Собственники: 8")
+
+        meters_created = 0
+        for number in range(1, 11):
+            premise = Premise.objects.get(house=house, number=str(number))
+            for kind, prefix in ((Meter.Kind.COLD_WATER, "HVS"), (Meter.Kind.HOT_WATER, "GVS")):
+                _, was_created = Meter.objects.update_or_create(
+                    serial=f"{prefix}-{number:04d}",
+                    defaults=dict(
+                        premise=premise,
+                        kind=kind,
+                        model_name="Демо-счётчик",
+                        installed_on=date(2019, 5, 1),
+                        verified_on=date(2024, 5, 1),
+                        mpi_months=72,
+                        location="санузел",
+                    ),
+                )
+                meters_created += int(was_created)
+        self.stdout.write(f"Приборов создано: {meters_created}, всего: {Meter.objects.count()}")
+
+        period = date.today().replace(day=1)
+        readings = 0
+        for meter in Meter.objects.all()[:6]:
+            _, was_created = Reading.objects.get_or_create(
+                meter=meter,
+                period=period,
+                defaults=dict(value=100 + meter.id, source=Reading.Source.ADMIN, status=Reading.Status.CONFIRMED),
+            )
+            readings += int(was_created)
+        self.stdout.write(f"Показаний создано: {readings}")
+        self.stdout.write(self.style.SUCCESS("Готово."))
