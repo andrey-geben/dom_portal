@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -200,3 +200,61 @@ class DirectCameraTests(TestCase):
             )
 
         self.assertContains(response, "VHS недоступен")
+
+
+class VhsStandaloneTests(TestCase):
+    def test_public_url_rewrites_host_keeping_auth(self):
+        from video.vhs import _public_url
+
+        result = _public_url(
+            "http://admin:token@127.0.0.1:8889/1_s1/",
+            "https://vhs.example.ru",
+        )
+
+        self.assertEqual(result, "https://admin:token@vhs.example.ru/1_s1/")
+
+    def test_public_url_empty_keeps_source(self):
+        from video.vhs import _public_url
+
+        self.assertEqual(_public_url("http://127.0.0.1:8889/1_s1/", ""), "http://127.0.0.1:8889/1_s1/")
+
+    @patch("video.vhs.requests.get")
+    def test_verify_ssl_flag_is_used(self, mocked_get):
+        from core.models import House, VhsConnection
+        from video.vhs import fetch_streams
+
+        house = House.objects.create(address="ул. Садовая, 52")
+        VhsConnection.objects.create(
+            house=house,
+            is_enabled=True,
+            streamer_url="https://vhs.example.ru",
+            api_key="key",
+            verify_ssl=False,
+        )
+        mocked_get.return_value = Mock(status_code=200, json=lambda: {"streams": []})
+
+        fetch_streams(house=house)
+
+        self.assertFalse(mocked_get.call_args.kwargs["verify"])
+
+    @patch("video.vhs.requests.get")
+    def test_streams_rewritten_to_public_base(self, mocked_get):
+        from core.models import House, VhsConnection
+        from video.vhs import fetch_streams
+
+        house = House.objects.create(address="ул. Садовая, 52")
+        VhsConnection.objects.create(
+            house=house,
+            is_enabled=True,
+            streamer_url="https://vhs.example.ru",
+            public_stream_base="https://video.example.ru",
+            api_key="key",
+        )
+        mocked_get.return_value = Mock(
+            status_code=200,
+            json=lambda: {"streams": [{"path": "/1", "webrtc_url": "http://127.0.0.1:8889/1/"}]},
+        )
+
+        streams = fetch_streams(house=house)
+
+        self.assertEqual(streams[0]["webrtc_url"], "https://video.example.ru/1/")

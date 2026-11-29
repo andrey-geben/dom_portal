@@ -90,11 +90,32 @@ class VhsConnection(models.Model):
     house = models.OneToOneField(
         House, on_delete=models.CASCADE, related_name="vhs", verbose_name="дом"
     )
+    title = models.CharField(
+        "название контура",
+        max_length=120,
+        blank=True,
+        help_text="Например «VHS дома Садовая 52» — чтобы не путать контуры разных домов.",
+    )
     is_enabled = models.BooleanField("включена", default=False)
     streamer_url = models.URLField("VHS-Streamer", blank=True, help_text="например http://127.0.0.1:8100")
     security_url = models.URLField("VHS-Security", blank=True, help_text="например http://127.0.0.1:8300")
+    public_stream_base = models.URLField(
+        "публичный адрес потоков",
+        max_length=300,
+        blank=True,
+        help_text=(
+            "Адрес, по которому браузеры открывают видео с автономного сервера: "
+            "https://vhs.example.ru. Если пусто — используется адрес из ответа Streamer."
+        ),
+    )
     api_key = models.CharField("API-Key", max_length=160, blank=True)
     sso_secret = models.CharField("SSO-секрет", max_length=160, blank=True)
+    verify_ssl = models.BooleanField(
+        "проверять SSL-сертификат",
+        default=True,
+        help_text="Снимите для автономного сервера с самоподписанным сертификатом.",
+    )
+    timeout_seconds = models.PositiveSmallIntegerField("таймаут, сек", default=3)
     updated_at = models.DateTimeField("обновлено", auto_now=True)
 
     class Meta:

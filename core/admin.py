@@ -49,8 +49,20 @@ class VhsConnectionInline(admin.StackedInline):
     extra = 0
     can_delete = False
     verbose_name = "подключение VHS"
-    verbose_name_plural = "Подключение VHS (API-Key задаёт администратор)"
-    fields = ("is_enabled", "streamer_url", "security_url", "api_key", "sso_secret")
+    verbose_name_plural = "Подключение VHS (контур дома, API-Key задаёт администратор)"
+    fieldsets = (
+        ("Контур", {
+            "fields": ("is_enabled", "title"),
+            "description": (
+                "Каждый дом может ходить в свой контур VHS — автономный сервер или локальный. "
+                "Настройка живёт в карточке дома."
+            ),
+        }),
+        ("Серверы", {
+            "fields": ("streamer_url", "security_url", "public_stream_base", "verify_ssl", "timeout_seconds"),
+        }),
+        ("Доступ", {"fields": ("api_key", "sso_secret")}),
+    )
 
 
 @admin.register(House)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from urllib.parse import urlsplit, urlunsplit
 
 import requests
 from django.conf import settings
@@ -43,17 +44,52 @@ def _base(house=None) -> tuple[str, str]:
     return base, key
 
 
-def fetch_streams(timeout: float = 3.0, house=None) -> list[dict]:
+def _connection(house=None):
+    """Настройки контура дома, если подключение включено."""
+    if house is None:
+        return None
+    connection = getattr(house, "vhs", None)
+    if connection is not None and connection.is_enabled:
+        return connection
+    return None
+
+
+def _public_url(url: str, public_base: str) -> str:
+    """Переписать адрес потока на публичный хост автономного сервера."""
+    if not public_base:
+        return url
+
+    source = urlsplit(url)
+    target = urlsplit(public_base)
+
+    userinfo = ""
+    if source.username:
+        userinfo = source.username
+        if source.password:
+            userinfo += ":" + source.password
+        userinfo += "@"
+
+    netloc = userinfo + target.netloc
+    return urlunsplit((target.scheme or source.scheme, netloc, source.path, source.query, ""))
+
+
+def fetch_streams(timeout: float | None = None, house=None) -> list[dict]:
     """Список потоков из VHS-Streamer: path, camera_id, camera_name, webrtc_url."""
     base, key = _base(house)
     if not base or not key:
         raise VhsError("Интеграция с VHS не настроена: задайте VHS_STREAMER_URL и VHS_API_KEY.")
+
+    connection = _connection(house)
+    verify = connection.verify_ssl if connection else True
+    if timeout is None:
+        timeout = connection.timeout_seconds if connection else 3
 
     try:
         response = requests.get(
             f"{base}/api/integration/streams",
             headers={"X-VHS-Key": key, "Accept": "application/json"},
             timeout=timeout,
+            verify=verify,
         )
     except requests.RequestException as exc:
         raise VhsError(f"VHS-Streamer недоступен: {exc}") from exc
@@ -62,7 +98,16 @@ def fetch_streams(timeout: float = 3.0, house=None) -> list[dict]:
         raise VhsError(f"VHS-Streamer вернул {response.status_code}.")
 
     payload = response.json()
-    return payload.get("streams", [])
+    streams = payload.get("streams", [])
+
+    if connection and connection.public_stream_base:
+        for stream in streams:
+            if stream.get("webrtc_url"):
+                stream["webrtc_url"] = _public_url(
+                    stream["webrtc_url"], connection.public_stream_base
+                )
+
+    return streams
 
 
 def security_url(house=None) -> str:
@@ -82,7 +127,12 @@ def security_available(timeout: float = 1.5, house=None) -> bool:
         return _security_cache[1]
 
     try:
-        response = requests.get(f"{url}/api/integration/info", timeout=timeout)
+        connection = _connection(house)
+        response = requests.get(
+            f"{url}/api/integration/info",
+            timeout=timeout,
+            verify=connection.verify_ssl if connection else True,
+        )
         ready = response.ok and (response.json() or {}).get("app") == "VHS-Security"
     except (requests.RequestException, ValueError):
         ready = False
