@@ -499,3 +499,227 @@ body.modal-open { overflow: hidden; }
 .group-hint { font-size: 12px; color: var(--muted); }
 
 .hint-card { margin-top: 18px; background: #f6f9fe; border: 1px dashed #c9d9f2; border-radius: 14px; padding: 16px 18px; font-size: 13px; color: #41566e; line-height: 1.5; }
+
+/* ============================================================
+   Тема: советский производственный плакат
+   ============================================================ */
+:root {
+  --navy: #8f1d1d;
+  --navy-2: #a82626;
+  --accent: #a51c1c;
+  --accent-soft: #f6e3bd;
+  --text: #221b14;
+  --muted: #7a6a55;
+  --line: #cbb994;
+  --bg: #f2e9d8;
+  --green: #3f6b34;
+  --amber: #b7791f;
+  --ink: #1c1713;
+  --paper: #f8f1e2;
+  --gold: #d9a441;
+}
+
+body {
+  font-family: "PT Sans", "Segoe UI", Arial, sans-serif;
+  color: var(--text);
+  background-color: #f2e9d8;
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(165, 28, 28, .05), transparent 55%),
+    radial-gradient(circle at 85% 80%, rgba(28, 23, 19, .04), transparent 50%),
+    repeating-linear-gradient(0deg, rgba(28, 23, 19, .018) 0 1px, transparent 1px 3px);
+  background-attachment: fixed;
+}
+
+h1, h2, h3, h4,
+.logo, .btn, .nav a, .section-title, .eyebrow, .card-num,
+.act-title, .report-head h1, .page .stat-value {
+  font-family: "Oswald", "Arial Narrow", "Segoe UI", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.head-row h1 { color: var(--ink); }
+.head-row h1::after {
+  height: 6px;
+  border-top: 3px solid var(--accent);
+  background: repeating-linear-gradient(90deg, var(--accent) 0 2px, transparent 2px 14px) left bottom / 100% 3px no-repeat;
+}
+.eyebrow { color: var(--accent); letter-spacing: .16em; font-weight: 600; }
+.sub, .head-note { color: var(--muted); }
+
+/* Шапка — красное полотно плаката */
+.topbar {
+  background: #8f1d1d;
+  border-bottom: 4px solid var(--ink);
+  box-shadow: 0 3px 0 var(--gold);
+}
+.logo { font-size: 20px; font-weight: 700; letter-spacing: .12em; }
+.logo span { color: #ffd76a; }
+.topbar-addr { color: #f0d9b5; }
+.nav a { color: #f5e8cf; font-size: 12.5px; letter-spacing: .1em; font-weight: 500; }
+.nav a.on { color: #ffd76a; }
+.nav a:hover { color: #fff; }
+.topbar-user, .topbar-user a { color: #f5e8cf; }
+
+/* Кнопки-штампы */
+.btn {
+  border-radius: 2px;
+  border: 2px solid var(--ink);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-weight: 600;
+  letter-spacing: .06em;
+}
+.btn:hover { background: #b32828; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+.btn-ghost { background: var(--paper); color: var(--ink); }
+.btn-ghost:hover { background: #fffaf0; }
+
+/* Панели — как отпечатанные листы */
+.card, .table-card, .form-card, .detail-card, .hint-card, .empty,
+.house-card, .contact-card, .report, .act, .about-block, .found-card,
+.cards .card, .check-group .table-card {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 6px 6px 0 rgba(28, 23, 19, .12);
+}
+.card:hover, .house-card:hover { border-color: var(--ink); box-shadow: 8px 8px 0 rgba(165, 28, 28, .18); }
+
+.map-card {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 6px 6px 0 rgba(28, 23, 19, .12);
+  padding: 6px;
+}
+.map-card .map { border: none; border-radius: 0; }
+.map-empty { border: 2px dashed var(--ink); border-radius: 2px; background: var(--paper); }
+.card h3, .house-card h3, .contact-org, .act-section, .report-section, .about-block h2 {
+  color: var(--ink);
+}
+.card-num, .stat-value { color: var(--accent); }
+
+.muted, .card .muted, .house-meta, .contact-row .muted { color: var(--muted); }
+
+/* Таблицы */
+.table-card table thead th {
+  background: var(--accent);
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-size: 11px;
+  font-weight: 600;
+  border-bottom: 2px solid var(--ink);
+}
+.table-card table td { border-bottom: 1px solid #e3d6bb; }
+.table-card table tr:hover td { background: #f4ead5; }
+
+/* Плашки и метки */
+.chip {
+  border-radius: 2px;
+  border: 1px solid var(--ink);
+  background: #f3e7cc;
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.chip-done { background: #dfe8cf; }
+.chip-work { background: #f6e3bd; }
+.chip-new { background: #f1d6d6; }
+.flash { border: 2px solid var(--ink); border-radius: 2px; background: #f6e3bd; color: var(--ink); }
+.flash.error { background: #f1d6d6; }
+
+/* Поля */
+.input {
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: #fffdf7;
+  color: var(--ink);
+  font-family: "PT Sans", Arial, sans-serif;
+}
+.input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+/* Подвал */
+.footer {
+  background: var(--ink);
+  color: #e8dcc2;
+  border-top: 4px solid var(--accent);
+  max-width: none;
+  padding: 16px 24px;
+}
+.footer-link {
+  background: transparent;
+  border: 1px solid #6f6152;
+  color: #f0dcb4;
+  border-radius: 2px;
+}
+.footer-link:hover { color: #fff; border-color: var(--gold); }
+
+/* Декоративная лента под шапкой */
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 26px, var(--ink) 26px 52px);
+}
+.topbar { position: relative; }
+
+/* Дополнительные элементы темы */
+.toc a {
+  border-radius: 2px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Oswald", "Arial Narrow", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-size: 12px;
+  padding: 6px 14px;
+}
+.toc a:hover { background: var(--accent); color: #fff; }
+
+.card h3, .about-item h3, .about-block h3, .house-card h3, .form-card h3, .detail-card h3 { color: var(--accent); }
+
+.stat {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 rgba(28, 23, 19, .1);
+}
+.stat-value { color: var(--accent); }
+.stat-label { color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+
+.badge {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  font-size: 11px;
+}
+.badge b { color: var(--accent); }
+
+.hero h1 { font-size: 34px; }
+.side-note, .admin-hint, .hint-card { border: 2px solid var(--ink); border-radius: 2px; background: var(--paper); }
+.side-note-title { color: var(--accent); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+
+.login-card, .auth-card { border: 2px solid var(--ink); border-radius: 2px; box-shadow: 6px 6px 0 rgba(28, 23, 19, .12); }
+
+/* Контраст на светлых плашках */
+.admin-hint { color: var(--ink); }
+.admin-hint b { color: var(--ink); }
+.admin-hint .btn { color: #fff; }
+.hero { color: var(--text); }
+
+.auth, .auth-card {
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper);
+  box-shadow: 8px 8px 0 rgba(28, 23, 19, .12);
+}
+.auth h1 { color: var(--ink); }
+.auth-sub, .auth-hint { color: var(--muted); }
