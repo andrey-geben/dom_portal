@@ -13,14 +13,26 @@ class MeterDocumentInline(admin.TabularInline):
 @admin.register(Meter)
 class MeterAdmin(admin.ModelAdmin):
     list_display = (
-        "serial", "kind", "premise", "installed_on", "verified_on",
+        "serial", "kind", "premise", "house", "installed_on", "verified_on",
         "verification_label", "status", "review_status", "submitted_by",
     )
-    list_filter = ("kind", "status", "review_status")
+    list_filter = ("kind", "status", "review_status", "house")
     search_fields = ("serial", "premise__number", "model_name")
     autocomplete_fields = ["premise"]
     inlines = [MeterDocumentInline]
     readonly_fields = ("submitted_at",)
+    fieldsets = (
+        ("Прибор", {
+            "fields": ("kind", "serial", "model_name", "installed_on", "verified_on", "mpi_months", "location"),
+        }),
+        ("Где установлен", {
+            "fields": ("premise", "house"),
+            "description": "Для квартирного прибора выберите помещение. Для ОДПУ оставьте помещение пустым и укажите дом.",
+        }),
+        ("Статус", {
+            "fields": ("status", "review_status", "submitted_by", "submitted_at", "reject_reason", "photo"),
+        }),
+    )
 
 
 @admin.register(MeterDocument)

@@ -286,7 +286,12 @@ def add_meter(request):
     """Житель заводит свой прибор учёта с фото и документами."""
     person = getattr(request.user, "person", None)
     if person is None:
-        raise Http404("Учётная запись не привязана к жителю")
+        return render(
+            request,
+            "meters/need_resident.html",
+            {"house": House.objects.first()},
+            status=200,
+        )
 
     form = MeterSubmitForm(person, request.POST or None, request.FILES or None)
 
@@ -318,7 +323,7 @@ def add_meter(request):
             "Новый прибор учёта на проверке",
             (
                 f"{person.full_name} заявил прибор {meter.get_kind_display()} №{meter.serial} "
-                f"в кв. {meter.premise.number}.\n"
+                f"в кв. {meter.premise.number if meter.premise_id else '—'}.\n"
                 f"Проверить: /desk/meters/"
             ),
         )
@@ -337,7 +342,7 @@ def scan_meter(request, pk):
     """Съёмка счётчика камерой телефона и распознавание цифр."""
     meter = get_object_or_404(Meter.objects.select_related("premise"), pk=pk)
 
-    if not meter.premise.ownerships.filter(person__user=request.user).exists():
+    if not meter.premise_id or not meter.premise.ownerships.filter(person__user=request.user).exists():
         raise Http404("Прибор не найден")
 
     period = date.today().replace(day=1)
@@ -354,7 +359,7 @@ def scan_meter(request, pk):
 def meter_detail(request, pk):
     meter = get_object_or_404(Meter.objects.select_related("premise"), pk=pk)
 
-    if not meter.premise.ownerships.filter(person__user=request.user).exists():
+    if meter.premise_id is None or not meter.premise.ownerships.filter(person__user=request.user).exists():
         raise Http404("Прибор не найден")
 
     summary = summarize_history(meter_history(meter))
@@ -376,7 +381,7 @@ def meter_detail(request, pk):
 def submit_reading(request):
     meter = get_object_or_404(Meter.objects.select_related("premise"), pk=request.POST.get("meter"))
 
-    if not meter.premise.ownerships.filter(person__user=request.user).exists():
+    if not meter.premise_id or not meter.premise.ownerships.filter(person__user=request.user).exists():
         return HttpResponseForbidden("Этот прибор не относится к вашим помещениям.")
 
     if not meter.is_approved:

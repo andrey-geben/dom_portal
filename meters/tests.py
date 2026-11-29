@@ -304,3 +304,63 @@ class ScanMeterTests(TestCase):
         response = self.client.get(reverse("scan_meter", args=[self.meter.pk]))
 
         self.assertEqual(response.status_code, 404)
+
+
+class MeterWithoutResidentTests(TestCase):
+    def test_staff_without_person_sees_stub(self):
+        staff = get_user_model().objects.create_user(username="noperson_staff", password="x", is_staff=True)
+        self.client.force_login(staff)
+
+        response = self.client.get(reverse("add_meter"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "не привязана к жителю")
+
+    def test_resident_still_gets_form(self):
+        house = House.objects.create(address="ул. Садовая, 52")
+        premise = Premise.objects.create(house=house, number="5", area=40)
+        user = get_user_model().objects.create_user(username="+79000000041")
+        person = Person.objects.create(full_name="Формов Ф. Ф.", phone="+7 900 000-00-41", user=user)
+        Ownership.objects.create(premise=premise, person=person)
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("add_meter"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Заводской номер")
+
+
+class CommonMeterTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+        self.user = get_user_model().objects.create_user(username="+79000000042")
+        self.person = Person.objects.create(full_name="Общий О. О.", phone="+7 900 000-00-42", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+
+    def test_odpu_meter_is_common(self):
+        meter = Meter.objects.create(
+            house=self.house, kind=Meter.Kind.COLD_WATER, serial="ODPU-1", mpi_months=72
+        )
+
+        self.assertTrue(meter.is_common)
+        self.assertIsNone(meter.premise_id)
+
+    def test_regular_meter_gets_house_automatically(self):
+        meter = Meter.objects.create(
+            premise=self.premise, kind=Meter.Kind.HOT_WATER, serial="IPU-1", mpi_months=72
+        )
+
+        self.assertFalse(meter.is_common)
+        self.assertEqual(meter.house_id, self.house.pk)
+
+    def test_resident_cannot_submit_reading_for_odpu(self):
+        meter = Meter.objects.create(
+            house=self.house, kind=Meter.Kind.COLD_WATER, serial="ODPU-2", mpi_months=72
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse("submit_reading"), {"meter": meter.pk, "value": "10"})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(meter.readings.exists())

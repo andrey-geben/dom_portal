@@ -378,4 +378,25 @@ class Command(BaseCommand):
             )
             self.stdout.write("Приборов на проверке: " + str(Meter.objects.filter(review_status=Meter.Review.PENDING).count()))
 
+        common_meters = [
+            ("ODPU-HVS-1", Meter.Kind.COLD_WATER, "Ввод ХВС, подвал"),
+            ("ODPU-GVS-1", Meter.Kind.HOT_WATER, "Ввод ГВС, подвал"),
+            ("ODPU-EL-1", Meter.Kind.ELECTRICITY, "ВРУ, электрощитовая"),
+        ]
+        created_common = 0
+        for serial, kind, location in common_meters:
+            _, was_created = Meter.objects.get_or_create(
+                serial=serial,
+                defaults=dict(
+                    house=house,
+                    kind=kind,
+                    model_name="ОДПУ",
+                    mpi_months=48,
+                    location=location,
+                    status=Meter.Status.ACTIVE,
+                ),
+            )
+            created_common += int(was_created)
+        self.stdout.write(f"ОДПУ создано: {created_common}")
+
         self.stdout.write(self.style.SUCCESS("Готово."))

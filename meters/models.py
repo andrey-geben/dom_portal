@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from django.db import models
 
-from core.models import Premise
+from core.models import House, Premise
 
 
 def add_months(source: date, months: int) -> date:
@@ -45,7 +45,23 @@ class Meter(models.Model):
         APPROVED = "approved", "Принят"
         REJECTED = "rejected", "Отклонён"
 
-    premise = models.ForeignKey(Premise, on_delete=models.CASCADE, related_name="meters", verbose_name="помещение")
+    premise = models.ForeignKey(
+        Premise,
+        on_delete=models.CASCADE,
+        related_name="meters",
+        verbose_name="помещение",
+        null=True,
+        blank=True,
+        help_text="Пусто для общедомового прибора учёта.",
+    )
+    house = models.ForeignKey(
+        House,
+        on_delete=models.CASCADE,
+        related_name="common_meters",
+        verbose_name="дом (для ОДПУ)",
+        null=True,
+        blank=True,
+    )
     kind = models.CharField("тип", max_length=20, choices=Kind.choices)
     serial = models.CharField("заводской номер", max_length=50, unique=True)
     model_name = models.CharField("модель", max_length=120, blank=True)
@@ -75,6 +91,22 @@ class Meter(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} · {self.serial}"
+
+    @property
+    def is_common(self) -> bool:
+        """Общедомовой прибор учёта (ОДПУ)."""
+        return self.premise_id is None
+
+    def save(self, *args, **kwargs):
+        if self.premise_id and not self.house_id:
+            self.house_id = self.premise.house_id
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if bool(self.premise_id) == bool(self.house_id):
+            raise ValidationError("Укажите либо помещение, либо дом для ОДПУ — что-то одно.")
 
     @property
     def is_approved(self) -> bool:

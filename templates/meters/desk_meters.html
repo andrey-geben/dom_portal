@@ -22,7 +22,7 @@
   {% for meter in pending %}
   <section class="detail-card">
     <div class="detail-grid">
-      <div class="detail-item"><div class="muted">Помещение</div><b>кв. {{ meter.premise.number }}</b></div>
+      <div class="detail-item"><div class="muted">Помещение</div><b>{% if meter.premise %}кв. {{ meter.premise.number }}{% else %}ОДПУ{% endif %}</b></div>
       <div class="detail-item"><div class="muted">Прибор</div><b>{{ meter.get_kind_display }}</b></div>
       <div class="detail-item"><div class="muted">Заводской номер</div><b>{{ meter.serial }}</b></div>
       <div class="detail-item"><div class="muted">Модель</div><b>{{ meter.model_name|default:"—" }}</b></div>

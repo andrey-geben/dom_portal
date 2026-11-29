@@ -55,7 +55,9 @@ def due_meters(today: date | None = None) -> list[tuple[Meter, str]]:
 
 
 def meter_owner(meter: Meter):
-    """Текущий собственник помещения по прибору."""
+    """Текущий собственник помещения по прибору. Для ОДПУ собственника нет."""
+    if meter.premise_id is None:
+        return None
     ownership = (
         meter.premise.ownerships.filter(is_owner=True, date_to__isnull=True)
         .select_related("person")
@@ -97,7 +99,7 @@ def send_reminders(today: date | None = None, dry_run: bool = False) -> dict:
             subject = f"Поверка прибора {meter.serial} — {KIND_LABELS[kind]}"
             body = (
                 f"Прибор: {meter.get_kind_display()} {meter.serial}.\n"
-                f"Помещение: №{meter.premise.number}.\n"
+                f"Помещение: №{meter.premise.number}.\n" if meter.premise_id else "Общедомовой прибор учёта.\n"
                 f"Срок поверки: {next_date:%d.%m.%Y}.\n\n"
                 "Поверку можно пройти в любой аккредитованной лаборатории. "
                 "После поверки передайте свидетельство в правление ТСЖ."

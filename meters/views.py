@@ -88,7 +88,7 @@ def export_readings(request):
     period = parse_period(request.GET.get("period"))
     readings = list(
         Reading.objects.filter(period=period)
-        .select_related("meter__premise")
+        .select_related("meter__premise", "meter__house")
         .order_by("meter__premise__number", "meter__kind")
     )
 
@@ -135,7 +135,7 @@ def export_readings(request):
         previous = previous_values.get(reading.meter_id)
         delta = (reading.value - previous) if previous is not None else None
         values = [
-            reading.meter.premise.number,
+            reading.meter.premise.number if reading.meter.premise_id else "ОДПУ",
             reading.meter.get_kind_display(),
             reading.meter.serial,
             float(reading.value),
