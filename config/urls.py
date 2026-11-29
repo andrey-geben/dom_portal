@@ -5,5 +5,9 @@ from core import views as core_views
 
 urlpatterns = [
     path("", core_views.home, name="home"),
+    path("login/", core_views.login_view, name="login"),
+    path("logout/", core_views.logout_view, name="logout"),
+    path("my/", core_views.my_meters, name="my_meters"),
+    path("my/reading/", core_views.submit_reading, name="submit_reading"),
     path("admin/", admin.site.urls),
 ]

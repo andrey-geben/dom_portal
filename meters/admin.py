@@ -5,7 +5,7 @@ from .models import Meter, Reading
 
 @admin.register(Meter)
 class MeterAdmin(admin.ModelAdmin):
-    list_display = ("serial", "kind", "premise", "installed_on", "verified_on", "verification_state", "status")
+    list_display = ("serial", "kind", "premise", "installed_on", "verified_on", "verification_label", "status")
     list_filter = ("kind", "status")
     search_fields = ("serial", "premise__number", "model_name")
     autocomplete_fields = ["premise"]

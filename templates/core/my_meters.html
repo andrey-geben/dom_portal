@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Мои приборы · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow">ЛИЧНЫЙ КАБИНЕТ · {{ period|date:"F Y" }}</div>
+    <h1>Мои приборы учёта</h1>
+  </div>
+  <div class="head-note">Показания принимаются до 25 числа</div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+{% if rows %}
+<section class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>Помещение</th>
+        <th>Прибор</th>
+        <th>Предыдущее</th>
+        <th>За {{ period|date:"m.Y" }}</th>
+        <th>Поверка</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><b>кв. {{ row.meter.premise.number }}</b></td>
+        <td>
+          {{ row.meter.get_kind_display }}
+          <div class="muted">{{ row.meter.serial }}</div>
+        </td>
+        <td>
+          {% if row.last %}
+            {{ row.last.value|floatformat:"-3" }}
+            <div class="muted">{{ row.last.period|date:"m.Y" }}</div>
+          {% else %}
+            <span class="muted">нет данных</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if row.current %}
+            <span class="ok">{{ row.current.value|floatformat:"-3" }}</span>
+            <div class="muted">принято</div>
+          {% else %}
+            <span class="muted">не подано</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if row.next_verification %}
+            {{ row.next_verification|date:"m.Y" }}
+            <div class="state state-{{ row.state }}">{{ row.meter.verification_label }}</div>
+          {% else %}
+            <span class="muted">не задана</span>
+          {% endif %}
+        </td>
+        <td>
+          <form method="post" action="{% url 'submit_reading' %}" class="reading-form">
+            {% csrf_token %}
+            <input type="hidden" name="meter" value="{{ row.meter.id }}">
+            <input class="input input-small" type="text" name="value" inputmode="decimal"
+                   placeholder="{% if row.last %}{{ row.last.value|floatformat:'-3' }}{% else %}0{% endif %}"
+                   aria-label="Новое показание">
+            <button class="btn btn-small" type="submit">Подать</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<section class="empty">
+  <h1>Приборов пока нет</h1>
+  <p>За вами не закреплено ни одного помещения с прибором учёта. Обратитесь в правление ТСЖ.</p>
+</section>
+{% endif %}
+{% endblock %}

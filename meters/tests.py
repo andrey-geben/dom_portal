@@ -20,7 +20,7 @@ class MeterTests(TestCase):
             mpi_months=72,
         )
         self.assertEqual(meter.next_verification, date(2030, 3, 15))
-        self.assertEqual(meter.verification_state, "в порядке")
+        self.assertEqual(meter.verification_state, "ok")
 
     def test_reading_unique_per_period(self):
         meter = Meter.objects.create(premise=self.premise, kind=Meter.Kind.COLD_WATER, serial="HVS-2")

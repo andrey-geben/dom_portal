@@ -27,9 +27,10 @@ class PremiseAdmin(admin.ModelAdmin):
 
 @admin.register(Person)
 class PersonAdmin(admin.ModelAdmin):
-    list_display = ("full_name", "phone", "email", "is_active")
-    search_fields = ("full_name", "phone", "email")
+    list_display = ("full_name", "phone", "email", "user", "is_active")
+    search_fields = ("full_name", "phone", "phone_normalized", "email")
     list_filter = ("is_active",)
+    raw_id_fields = ("user",)
 
 
 @admin.register(Ownership)

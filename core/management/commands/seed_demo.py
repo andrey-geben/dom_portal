@@ -1,6 +1,7 @@
 """Демо-данные: дом Садовая 52, 97 квартир, приборы и показания."""
 from datetime import date
 
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
 from core.models import House, Ownership, Person, Premise
@@ -47,9 +48,16 @@ class Command(BaseCommand):
                 full_name=f"Собственник {i}",
                 defaults=dict(phone=f"+7 900 000-00-{i:02d}", email=f"owner{i}@example.ru"),
             )
+            user_model = get_user_model()
+            user, _ = user_model.objects.get_or_create(username=person.phone_normalized)
+            user.set_unusable_password()
+            user.save()
+            if person.user_id != user.id:
+                person.user = user
+                person.save()
             premise = Premise.objects.get(house=house, number=str(i))
             Ownership.objects.get_or_create(premise=premise, person=person, defaults=dict(is_owner=True))
-        self.stdout.write("Собственники: 8")
+        self.stdout.write("Собственники: 8 (с доступом по телефону)")
 
         meters_created = 0
         for number in range(1, 11):

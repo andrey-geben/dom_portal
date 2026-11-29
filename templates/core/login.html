@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Вход · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="auth">
+  <h1>Вход для жителя</h1>
+  <p class="auth-sub">Введите номер телефона, который указан в правлении ТСЖ.</p>
+
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    {{ form.phone }}
+    {% if form.phone.errors %}
+      <div class="error">{{ form.phone.errors.0 }}</div>
+    {% endif %}
+    <button class="btn btn-wide" type="submit">Войти</button>
+  </form>
+
+  <p class="auth-hint">Демо-номера: +7 900 000-00-01 … +7 900 000-00-08</p>
+</section>
+{% endblock %}

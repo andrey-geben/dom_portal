@@ -1,7 +1,19 @@
 """Дом, помещения, люди и права собственности."""
+import re
 from datetime import date
 
+from django.conf import settings
 from django.db import models
+
+
+def normalize_phone(raw: str) -> str:
+    """Привести телефон к виду +7XXXXXXXXXX."""
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) == 11 and digits[0] in "78":
+        digits = "7" + digits[1:]
+    elif len(digits) == 10:
+        digits = "7" + digits
+    return f"+{digits}" if digits else ""
 
 
 class House(models.Model):
@@ -74,8 +86,17 @@ class Person(models.Model):
 
     full_name = models.CharField("ФИО", max_length=150)
     phone = models.CharField("телефон", max_length=20, blank=True)
+    phone_normalized = models.CharField("телефон (нормализованный)", max_length=16, blank=True, db_index=True)
     email = models.EmailField("email", blank=True)
     telegram_id = models.BigIntegerField("Telegram ID", null=True, blank=True)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="person",
+        verbose_name="учётная запись",
+    )
     is_active = models.BooleanField("активен", default=True)
     created_at = models.DateTimeField("создан", auto_now_add=True)
 
@@ -86,6 +107,10 @@ class Person(models.Model):
 
     def __str__(self) -> str:
         return self.full_name
+
+    def save(self, *args, **kwargs):
+        self.phone_normalized = normalize_phone(self.phone)
+        super().save(*args, **kwargs)
 
 
 class Ownership(models.Model):

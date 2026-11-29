@@ -57,13 +57,22 @@ class Meter(models.Model):
     def verification_state(self) -> str:
         nxt = self.next_verification
         if not nxt:
-            return "не задана"
+            return "none"
         today = date.today()
         if nxt < today:
-            return "просрочена"
+            return "expired"
         if nxt <= today + timedelta(days=60):
-            return "истекает"
-        return "в порядке"
+            return "due"
+        return "ok"
+
+    @property
+    def verification_label(self) -> str:
+        return {
+            "none": "не задана",
+            "expired": "просрочена",
+            "due": "истекает",
+            "ok": "в порядке",
+        }[self.verification_state]
 
 
 class Reading(models.Model):

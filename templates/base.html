@@ -12,13 +12,20 @@
   {% if house %}<div class="topbar-addr">{{ house.city }} · {{ house.address }}</div>{% endif %}
   <nav class="nav">
     <a class="on" href="/">Главная</a>
-    <a href="#" title="Следующий этап">Показания</a>
+    <a href="{% url 'my_meters' %}">Показания</a>
     <a href="#" title="Следующий этап">Заявки</a>
     <a href="#" title="Следующий этап">Осмотры</a>
     <a href="#" title="Следующий этап">Отчёты</a>
     <a href="#" title="Следующий этап">Камеры</a>
   </nav>
-  <div class="topbar-user"><a href="/admin/">Вход для правления</a></div>
+  <div class="topbar-user">
+    {% if user.is_authenticated %}
+      <span class="topbar-name">{{ user.person.full_name|default:user.username }}</span>
+      <a href="{% url 'logout' %}">Выйти</a>
+    {% else %}
+      <a href="{% url 'login' %}">Вход для жителя</a>
+    {% endif %}
+  </div>
 </header>
 
 <main class="page">
