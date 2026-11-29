@@ -139,7 +139,7 @@ class SyncHousesTests(TestCase):
     @patch("giszhkh.sync.fetch_payload", return_value=([
         {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил", "floors": "14"},
         {"guid": "h-2", "address": "ул. Садовая, 54", "city": "Нижний Тагил", "floors": "9"},
-    ], "ТСЖ «На садовой»"))
+    ], {"name": "ТСЖ «На садовой»", "phone": "+7 (3435) 41-20-52", "email": "info@sadovaya52.ru"}))
     def test_sync_creates_houses_with_coordinates(self, mocked_fetch, mocked_geocode):
         from core.models import House, PortalSettings
         from giszhkh.sync import sync_houses
@@ -153,11 +153,14 @@ class SyncHousesTests(TestCase):
         self.assertEqual(house.floors, 14)
         self.assertEqual(house.data_source, House.Source.GIS)
         self.assertEqual(PortalSettings.get().company_name, "ТСЖ «На садовой»")
+        portal = PortalSettings.get()
+        self.assertEqual(portal.company_phone, "+7 (3435) 41-20-52")
+        self.assertEqual(portal.company_email, "info@sadovaya52.ru")
 
     @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
     @patch("giszhkh.sync.fetch_payload", return_value=([
         {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил"},
-    ], ""))
+    ], {}))
     def test_second_sync_within_interval_is_skipped(self, mocked_fetch, mocked_geocode):
         from giszhkh.sync import sync_houses
 
@@ -170,7 +173,7 @@ class SyncHousesTests(TestCase):
     @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
     @patch("giszhkh.sync.fetch_payload", return_value=([
         {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил", "floors": "14"},
-    ], ""))
+    ], {}))
     def test_repeat_force_updates_instead_of_duplicating(self, mocked_fetch, mocked_geocode):
         from core.models import House
         from giszhkh.sync import sync_houses
@@ -194,7 +197,7 @@ class SyncHousesTests(TestCase):
     @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
     @patch("giszhkh.sync.fetch_payload", return_value=([
         {"guid": "h-9", "address": "ул. Садовая, 60", "city": "Нижний Тагил"},
-    ], "ООО «ГИС-Управление»"))
+    ], {"name": "ООО «ГИС-Управление»"}))
     def test_manual_company_name_not_overwritten(self, mocked_fetch, mocked_geocode):
         from core.models import PortalSettings
         from giszhkh.sync import sync_houses
@@ -213,9 +216,18 @@ class OrganizationNameTests(TestCase):
         from giszhkh.client import parse_organization_name
 
         xml = b"""<?xml version="1.0" encoding="UTF-8"?>
-        <root><Organization><shortName>TSZh "Na sadovoy"</shortName></Organization></root>"""
+        <root><Organization><shortName>TSZh "Na sadovoy"</shortName>
+        <phone>+7 3435 00-00-00</phone><email>mail@example.ru</email>
+        <address>ul. Sadovaya, 52</address></Organization></root>"""
 
         self.assertEqual(parse_organization_name(xml), 'TSZh "Na sadovoy"')
+
+        from giszhkh.client import parse_organization
+
+        contacts = parse_organization(xml)
+        self.assertEqual(contacts["phone"], "+7 3435 00-00-00")
+        self.assertEqual(contacts["email"], "mail@example.ru")
+        self.assertEqual(contacts["address"], "ul. Sadovaya, 52")
 
     def test_parse_without_organization(self):
         from giszhkh.client import parse_organization_name

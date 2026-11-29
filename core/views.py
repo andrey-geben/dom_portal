@@ -48,9 +48,16 @@ def home(request):
         if house.has_coords
     ]
     portal = PortalSettings.get()
-    company_name = (portal.company_name or "").strip()
-    if not company_name and houses:
-        company_name = (houses[0].management or "").strip()
+    house = houses[0] if houses else None
+    contacts = {
+        "name": portal.company_name or (house.management if house else ""),
+        "phone": portal.company_phone or (house.management_phone if house else ""),
+        "email": portal.company_email or (house.management_email if house else ""),
+        "hours": portal.company_hours or (house.management_hours if house else ""),
+        "address": portal.company_address
+        or (f"{house.city}, {house.address}" if house else ""),
+        "emergency": portal.emergency_phone or (house.emergency_phone if house else ""),
+    }
 
     return render(
         request,
@@ -58,8 +65,9 @@ def home(request):
         {
             "houses": houses,
             "markers": markers,
-            "house": houses[0] if houses else None,
-            "company_name": company_name,
+            "house": house,
+            "company_name": contacts["name"],
+            "contacts": contacts,
             "yandex_key": portal.yandex_maps_api_key,
         },
     )

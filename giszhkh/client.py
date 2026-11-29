@@ -126,29 +126,44 @@ def fetch_payload(settings_obj: GisSettings | None = None) -> tuple[list[dict], 
     if not houses:
         raise GisError("Ответ получен, но домов в нём не найдено.")
 
-    return houses, parse_organization_name(response.content)
+    return houses, parse_organization(response.content)
 
 
-ORG_ALIASES = ("shortname", "name", "fullname", "organizationname")
+ORG_FIELDS = {
+    "name": ("shortname", "name", "fullname", "organizationname"),
+    "phone": ("phone", "telephone", "workphone", "contactphone"),
+    "email": ("email", "mail", "contactemail"),
+    "address": ("address", "postaladdress", "legaladdress", "factaddress"),
+}
 
 
-def parse_organization_name(xml_bytes: bytes) -> str:
-    """Название организации из ответа ГИС ЖКХ, если оно там есть."""
+def parse_organization(xml_bytes: bytes) -> dict:
+    """Название и контакты организации из ответа ГИС ЖКХ."""
     try:
         root = ET.fromstring(xml_bytes)
     except ET.ParseError:
-        return ""
+        return {}
 
     for element in root.iter():
         if _local(element.tag).lower() not in ("organization", "org", "organizationinfo"):
             continue
 
         fields = {_local(child.tag).lower(): (child.text or "").strip() for child in element}
-        for alias in ORG_ALIASES:
-            if fields.get(alias):
-                return fields[alias][:160]
+        result = {}
+        for key, aliases in ORG_FIELDS.items():
+            for alias in aliases:
+                if fields.get(alias):
+                    result[key] = fields[alias][:160]
+                    break
 
-    return ""
+        if result:
+            return result
+
+    return {}
+
+
+def parse_organization_name(xml_bytes: bytes) -> str:
+    return parse_organization(xml_bytes).get("name", "")
 
 
 def parse_houses(xml_bytes: bytes) -> list[dict]:

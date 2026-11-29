@@ -84,29 +84,29 @@
   </div>
 
   <aside class="home-side home-right">
-    {% if house %}
+    {% if contacts.name or contacts.phone or contacts.emergency %}
     <section class="contact-card">
       <h3>Управляющая организация</h3>
-      <div class="contact-org">{{ house.management|default:"ТСЖ" }}</div>
+      <div class="contact-org">{{ contacts.name|default:"ТСЖ" }}</div>
       <div class="contact-row">
         <span>Телефон</span>
-        {% if house.management_phone %}
-          <a href="tel:{{ house.management_phone|cut:' ' }}">{{ house.management_phone }}</a>
+        {% if contacts.phone %}
+          <a href="tel:{{ contacts.phone|cut:' ' }}">{{ contacts.phone }}</a>
         {% else %}<span class="muted">не указан</span>{% endif %}
       </div>
       <div class="contact-row">
         <span>Email</span>
-        {% if house.management_email %}
-          <a href="mailto:{{ house.management_email }}">{{ house.management_email }}</a>
+        {% if contacts.email %}
+          <a href="mailto:{{ contacts.email }}">{{ contacts.email }}</a>
         {% else %}<span class="muted">не указан</span>{% endif %}
       </div>
       <div class="contact-row">
         <span>Часы работы</span>
-        <span>{{ house.management_hours|default:"—" }}</span>
+        <span>{{ contacts.hours|default:"—" }}</span>
       </div>
       <div class="contact-row">
         <span>Адрес</span>
-        <span>{{ house.city }}, {{ house.address }}</span>
+        <span>{{ contacts.address|default:"—" }}</span>
       </div>
     </section>
 
@@ -118,8 +118,8 @@
         <li><span>Скорая помощь</span><b>103</b></li>
         <li><span>Газовая служба</span><b>104</b></li>
         <li><span>Единый номер</span><b>112</b></li>
-        {% if house.emergency_phone %}
-        <li class="accent"><span>Аварийная УК</span><b>{{ house.emergency_phone }}</b></li>
+        {% if contacts.emergency %}
+        <li class="accent"><span>Аварийная УК</span><b>{{ contacts.emergency }}</b></li>
         {% endif %}
       </ul>
       <p class="muted contact-note">При угрозе жизни сначала звоните 112, затем в аварийную службу УК.</p>

@@ -121,6 +121,16 @@ class PortalSettings(models.Model):
             "или из карточки первого дома."
         ),
     )
+    company_phone = models.CharField("телефон организации", max_length=40, blank=True)
+    company_email = models.EmailField("email организации", blank=True)
+    company_hours = models.CharField("часы работы", max_length=120, blank=True)
+    company_address = models.CharField("адрес организации", max_length=200, blank=True)
+    emergency_phone = models.CharField(
+        "аварийная служба",
+        max_length=40,
+        blank=True,
+        help_text="Телефон аварийной службы организации для панели на главной.",
+    )
     yandex_maps_api_key = models.CharField(
         "API-ключ Яндекс.Карт",
         max_length=200,

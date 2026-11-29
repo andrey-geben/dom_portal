@@ -27,13 +27,13 @@ def sync_houses(force: bool = False) -> str:
         )
 
     try:
-        items, organization_name = fetch_payload(settings_obj)
+        items, organization = fetch_payload(settings_obj)
     except GisError as exc:
         _record(settings_obj, ok=False, message=str(exc), count=0)
         return f"Ошибка синхронизации: {exc}"
 
-    if organization_name:
-        _apply_organization_name(organization_name)
+    if organization:
+        _apply_organization(organization)
 
     created = updated = placed = geo_failed = 0
 
@@ -81,15 +81,26 @@ def sync_houses(force: bool = False) -> str:
     return message
 
 
-def _apply_organization_name(name: str) -> None:
-    """Название из ГИС ЖКХ — только если в настройках портала пусто."""
+def _apply_organization(organization: dict) -> None:
+    """Контакты из ГИС ЖКХ — только в пустые поля настроек портала."""
     from core.models import PortalSettings
 
     portal = PortalSettings.get()
-    if (portal.company_name or "").strip():
-        return
-    portal.company_name = name[:160]
-    portal.save(update_fields=["company_name"])
+    mapping = {
+        "company_name": organization.get("name", ""),
+        "company_phone": organization.get("phone", ""),
+        "company_email": organization.get("email", ""),
+        "company_address": organization.get("address", ""),
+    }
+
+    changed = []
+    for field, value in mapping.items():
+        if value and not (getattr(portal, field) or "").strip():
+            setattr(portal, field, value[:160])
+            changed.append(field)
+
+    if changed:
+        portal.save(update_fields=changed)
 
 
 def _record(settings_obj: GisSettings, ok: bool, message: str, count: int) -> None:

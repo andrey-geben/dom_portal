@@ -17,8 +17,15 @@ class PortalSettingsAdmin(admin.ModelAdmin):
     readonly_fields = ("updated_at",)
     fieldsets = (
         ("Организация", {
-            "fields": ("company_name",),
-            "description": "Название в шапке главной. Пусто — подставится из ГИС ЖКХ или из дома.",
+            "fields": ("company_name", "company_phone", "company_email", "company_hours", "company_address"),
+            "description": (
+                "Панель «Управляющая организация» на главной. Пусто — подставится из ГИС ЖКХ "
+                "или из карточки дома."
+            ),
+        }),
+        ("Аварийные службы", {
+            "fields": ("emergency_phone",),
+            "description": "Панель «Аварийные службы»: телефон аварийной службы организации.",
         }),
         ("Карта", {"fields": ("yandex_maps_api_key",)}),
         ("Служебное", {"fields": ("updated_at",), "classes": ("collapse",)}),

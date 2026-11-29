@@ -52,6 +52,41 @@ class HomePageTests(TestCase):
 
         self.assertContains(response, "ТСЖ «На садовой»")
 
+    def test_contacts_from_portal_settings_win(self):
+        House.objects.create(
+            address="ул. Садовая, 52",
+            management="ТСЖ «На садовой»",
+            management_phone="+7 000 000-00-00",
+            emergency_phone="+7 000 000-00-11",
+        )
+        portal = PortalSettings.get()
+        portal.company_name = "ООО «УК Новый дом»"
+        portal.company_phone = "+7 (3435) 99-99-99"
+        portal.company_email = "uk@example.ru"
+        portal.emergency_phone = "+7 (3435) 77-77-77"
+        portal.save()
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "ООО «УК Новый дом»")
+        self.assertContains(response, "+7 (3435) 99-99-99")
+        self.assertContains(response, "uk@example.ru")
+        self.assertContains(response, "+7 (3435) 77-77-77")
+        self.assertNotContains(response, "+7 000 000-00-00")
+
+    def test_contacts_fall_back_to_house(self):
+        House.objects.create(
+            address="ул. Садовая, 52",
+            management="ТСЖ «На садовой»",
+            management_phone="+7 (3435) 41-20-52",
+            emergency_phone="+7 (3435) 41-20-99",
+        )
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "+7 (3435) 41-20-52")
+        self.assertContains(response, "+7 (3435) 41-20-99")
+
     def test_home_shows_contacts_and_emergency(self):
         House.objects.create(
             address="ул. Садовая, 52",
