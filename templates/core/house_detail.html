@@ -24,8 +24,8 @@
       <div class="side-note-title">Расположение</div>
       <p>{{ house.latitude|floatformat:5 }}, {{ house.longitude|floatformat:5 }}</p>
       <a class="btn btn-small side-note-btn" target="_blank" rel="noopener"
-         href="https://www.openstreetmap.org/?mlat={{ house.latitude|unlocalize }}&mlon={{ house.longitude|unlocalize }}#map=18/{{ house.latitude|unlocalize }}/{{ house.longitude|unlocalize }}">
-        Открыть на OSM ↗
+         href="https://yandex.ru/maps/?pt={{ house.longitude|unlocalize }},{{ house.latitude|unlocalize }}&z=17&l=map">
+        Открыть на Яндекс.Карте ↗
       </a>
     </div>
     {% endif %}

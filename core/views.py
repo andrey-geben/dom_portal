@@ -101,7 +101,7 @@ def house_new(request):
                 context["found"] = found
                 context["city"] = found["city"] or city
                 context["address"] = address
-                messages.success(request, f"Найдено в OSM: {found['display_name']}")
+                messages.success(request, f"Найдено: {found['display_name']}")
             context["city"] = context.get("city", city)
             context["address"] = context.get("address", address)
 
