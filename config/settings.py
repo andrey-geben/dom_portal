@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "inspections",
     "reports",
     "video",
+    "giszhkh",
     "django.contrib.staticfiles",
 ]
 
