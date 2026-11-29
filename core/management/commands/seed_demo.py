@@ -354,4 +354,24 @@ class Command(BaseCommand):
             cameras_created += int(was_created)
         self.stdout.write(f"Камер в реестре: {Camera.objects.count()} (создано {cameras_created})")
 
+        pending_premise = Premise.objects.filter(house=house, number="42").first()
+        if pending_premise:
+            pending_owner = Ownership.objects.filter(premise=pending_premise).first()
+            Meter.objects.get_or_create(
+                serial="HVM-2024-042",
+                defaults=dict(
+                    premise=pending_premise,
+                    kind=Meter.Kind.COLD_WATER,
+                    model_name="СГВ-15",
+                    installed_on=date(2024, 5, 1),
+                    verified_on=date(2024, 5, 1),
+                    mpi_months=72,
+                    location="Кухня",
+                    review_status=Meter.Review.PENDING,
+                    submitted_by=pending_owner.person if pending_owner else None,
+                    submitted_at=timezone.now(),
+                ),
+            )
+            self.stdout.write("Приборов на проверке: " + str(Meter.objects.filter(review_status=Meter.Review.PENDING).count()))
+
         self.stdout.write(self.style.SUCCESS("Готово."))

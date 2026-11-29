@@ -1,5 +1,6 @@
 """Приборы учёта и показания."""
 import calendar
+import uuid
 from datetime import date, timedelta
 
 from django.db import models
@@ -13,6 +14,16 @@ def add_months(source: date, months: int) -> date:
     month = (source.month - 1 + months) % 12 + 1
     day = min(source.day, calendar.monthrange(year, month)[1])
     return date(year, month, day)
+
+
+def meter_photo_path(instance: "Meter", filename: str) -> str:
+    suffix = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+    return f"meters/{instance.premise_id}/{uuid.uuid4().hex}.{suffix}"
+
+
+def meter_document_path(instance: "MeterDocument", filename: str) -> str:
+    suffix = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    return f"meters/documents/{uuid.uuid4().hex}.{suffix}"
 
 
 class Meter(models.Model):
@@ -29,6 +40,11 @@ class Meter(models.Model):
         REPLACED = "replaced", "Заменён"
         CHECKING = "checking", "На поверке"
 
+    class Review(models.TextChoices):
+        PENDING = "pending", "На проверке"
+        APPROVED = "approved", "Принят"
+        REJECTED = "rejected", "Отклонён"
+
     premise = models.ForeignKey(Premise, on_delete=models.CASCADE, related_name="meters", verbose_name="помещение")
     kind = models.CharField("тип", max_length=20, choices=Kind.choices)
     serial = models.CharField("заводской номер", max_length=50, unique=True)
@@ -39,6 +55,19 @@ class Meter(models.Model):
     location = models.CharField("место установки", max_length=120, blank=True)
     status = models.CharField("статус", max_length=20, choices=Status.choices, default=Status.ACTIVE)
 
+    review_status = models.CharField("проверка", max_length=10, choices=Review.choices, default=Review.APPROVED)
+    submitted_by = models.ForeignKey(
+        "core.Person",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="submitted_meters",
+        verbose_name="заявил",
+    )
+    submitted_at = models.DateTimeField("заявлен", null=True, blank=True)
+    photo = models.ImageField("фото прибора", upload_to=meter_photo_path, blank=True)
+    reject_reason = models.CharField("причина отклонения", max_length=200, blank=True)
+
     class Meta:
         verbose_name = "прибор учёта"
         verbose_name_plural = "приборы учёта"
@@ -46,6 +75,10 @@ class Meter(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} · {self.serial}"
+
+    @property
+    def is_approved(self) -> bool:
+        return self.review_status == self.Review.APPROVED
 
     @property
     def next_verification(self) -> date | None:
@@ -80,6 +113,38 @@ class Meter(models.Model):
         if not nxt:
             return None
         return (nxt - date.today()).days
+
+
+class MeterDocument(models.Model):
+    """Документ по прибору: паспорт, свидетельство о поверке, акт."""
+
+    class Kind(models.TextChoices):
+        PASSPORT = "passport", "Паспорт прибора"
+        VERIFICATION = "verification", "Свидетельство о поверке"
+        ACT = "act", "Акт ввода в эксплуатацию"
+        OTHER = "other", "Другое"
+
+    meter = models.ForeignKey(Meter, on_delete=models.CASCADE, related_name="documents", verbose_name="прибор")
+    kind = models.CharField("вид", max_length=20, choices=Kind.choices, default=Kind.OTHER)
+    title = models.CharField("название", max_length=200, blank=True)
+    file = models.FileField("файл", upload_to=meter_document_path)
+    uploaded_by = models.ForeignKey(
+        "core.Person",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="meter_documents",
+        verbose_name="загрузил",
+    )
+    uploaded_at = models.DateTimeField("загружен", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "документ прибора"
+        verbose_name_plural = "документы приборов"
+        ordering = ["-uploaded_at"]
+
+    def __str__(self) -> str:
+        return self.title or self.file.name
 
 
 class Reading(models.Model):

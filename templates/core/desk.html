@@ -22,6 +22,9 @@
     <div class="card-num">{{ due }}</div>
     <h3>Поверка приборов</h3>
     <p class="muted">Просроченные и истекающие в 60 дней. Отсюда же уходит рассылка собственникам.</p>
+    {% if pending_meters %}
+      <p class="card-warn">Новых приборов на проверке: <b>{{ pending_meters }}</b> →</p>
+    {% endif %}
   </a>
 
   <a class="card card-link" href="{% url 'desk_tickets' %}">

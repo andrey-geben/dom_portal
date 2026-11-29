@@ -1,15 +1,32 @@
 from datetime import date
 from io import BytesIO
+from pathlib import Path
+import shutil
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from openpyxl import load_workbook
+from PIL import Image
 
 from core.models import House, Ownership, Person, Premise
-from meters.models import Meter, Reading, VerificationNotice
+from meters.models import Meter, MeterDocument, Reading, VerificationNotice
 from meters.services import classify, send_reminders
+
+TEST_MEDIA = Path(settings.BASE_DIR) / "test-media-meters"
+
+
+def make_image(name: str = "meter.jpg") -> SimpleUploadedFile:
+    buffer = BytesIO()
+    Image.new("RGB", (40, 30), (60, 90, 140)).save(buffer, "JPEG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
+
+
+def make_pdf(name: str = "passport.pdf") -> SimpleUploadedFile:
+    return SimpleUploadedFile(name, b"%PDF-1.4 test", content_type="application/pdf")
 
 
 def make_meter(house, number, verified_on, serial):
@@ -164,3 +181,89 @@ class ExportTests(TestCase):
         self.assertEqual(sheet["E4"].value, 10)
         self.assertEqual(sheet["F4"].value, 5)
         self.assertEqual(sheet["A5"].value, None)
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA)
+class MeterSubmissionTests(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(TEST_MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="40", floor=4, area=40)
+        self.other_premise = Premise.objects.create(house=self.house, number="41", floor=4, area=40)
+        self.user = get_user_model().objects.create_user(username="+79000000021")
+        self.person = Person.objects.create(full_name="Петров П. П.", phone="+7 900 000-00-21", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+        self.staff = get_user_model().objects.create_user(username="meter_staff", password="x", is_staff=True)
+
+    def test_resident_submits_meter_with_documents(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("add_meter"),
+            {
+                "premise": self.premise.pk,
+                "kind": Meter.Kind.COLD_WATER,
+                "serial": "HVS-777",
+                "model_name": "СГВ-15",
+                "installed_on": "2024-05-01",
+                "verified_on": "2024-05-01",
+                "mpi_months": 72,
+                "location": "Кухня",
+                "photo": make_image(),
+                "documents": make_pdf(),
+            },
+        )
+
+        meter = Meter.objects.get(serial="HVS-777")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(meter.review_status, Meter.Review.PENDING)
+        self.assertEqual(meter.submitted_by, self.person)
+        self.assertTrue(meter.photo)
+        self.assertEqual(MeterDocument.objects.filter(meter=meter).count(), 1)
+
+    def test_cannot_use_foreign_premise(self):
+        self.client.force_login(self.user)
+
+        self.client.post(
+            reverse("add_meter"),
+            {
+                "premise": self.other_premise.pk,
+                "kind": Meter.Kind.COLD_WATER,
+                "serial": "HVS-888",
+                "mpi_months": 72,
+            },
+        )
+
+        self.assertFalse(Meter.objects.filter(serial="HVS-888").exists())
+
+    def test_staff_approves_meter(self):
+        meter = Meter.objects.create(
+            premise=self.premise,
+            kind=Meter.Kind.COLD_WATER,
+            serial="HVS-999",
+            review_status=Meter.Review.PENDING,
+            submitted_by=self.person,
+        )
+        self.client.force_login(self.staff)
+
+        self.client.post(reverse("desk_meters"), {"meter": meter.pk, "action": "approve"})
+
+        meter.refresh_from_db()
+        self.assertEqual(meter.review_status, Meter.Review.APPROVED)
+
+    def test_reading_blocked_for_pending_meter(self):
+        meter = Meter.objects.create(
+            premise=self.premise,
+            kind=Meter.Kind.COLD_WATER,
+            serial="HVS-555",
+            review_status=Meter.Review.PENDING,
+        )
+        self.client.force_login(self.user)
+
+        self.client.post(reverse("submit_reading"), {"meter": meter.pk, "value": "10"})
+
+        self.assertFalse(meter.readings.exists())

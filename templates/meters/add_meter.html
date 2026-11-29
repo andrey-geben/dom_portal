@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Добавить прибор учёта · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_meters' %}">← Мои приборы</a></div>
+    <h1>Добавить прибор учёта</h1>
+    <div class="sub">Правление проверит данные и документы, после чего по прибору можно подавать показания.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<section class="form-card">
+  <form method="post" enctype="multipart/form-data" class="stack-form">
+    {% csrf_token %}
+
+    {% for field in form %}
+      <div class="form-row">
+        <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="muted">{{ field.help_text }}</div>{% endif %}
+        {% if field.errors %}<div class="error">{{ field.errors.0 }}</div>{% endif %}
+      </div>
+    {% endfor %}
+
+    <div class="form-row">
+      <label class="field-label" for="documents">Документы</label>
+      <input class="input" id="documents" type="file" name="documents" multiple
+             accept=".pdf,.jpg,.jpeg,.png">
+      <div class="muted">
+        Паспорт прибора, свидетельство о поверке, акт ввода в эксплуатацию — PDF или фото,
+        до 10 МБ каждый файл. Можно приложить несколько.
+      </div>
+    </div>
+
+    <button class="btn btn-wide" type="submit">Отправить на проверку</button>
+  </form>
+</section>
+
+<section class="hint-card">
+  <b>Зачем проверка.</b> Правление сверяет заводской номер, межповерочный интервал и документы,
+  чтобы показания принимались корректно, а начисления не пришлось пересчитывать.
+</section>
+{% endblock %}

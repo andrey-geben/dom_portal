@@ -8,13 +8,21 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.forms import PhoneLoginForm, RegistrationForm
 from core.geo import GeocodeError, geocode
 from core.models import House, Person, Premise, RegistrationRequest, normalize_phone
-from core.services import RegistrationError, approve_registration, notify_staff, reject_registration
-from meters.models import Meter, Reading
+from core.services import (
+    RegistrationError,
+    approve_registration,
+    notify_staff,
+    reject_registration,
+    send_to_staff,
+)
+from meters.forms import MeterSubmitForm
+from meters.models import Meter, MeterDocument, Reading
 from meters.services import due_meters, meter_history, summarize_history
 from inspections.models import Defect, Inspection
 from tickets.models import Ticket
@@ -183,6 +191,7 @@ def desk(request):
             "overdue_inspections": sum(1 for item in open_inspections if item.is_overdue),
             "open_defects": open_defects.count(),
             "critical_defects": open_defects.filter(severity=Defect.Severity.CRITICAL).count(),
+            "pending_meters": Meter.objects.filter(review_status=Meter.Review.PENDING).count(),
             "cameras": Camera.objects.filter(is_active=True).count(),
             "house": House.objects.first(),
         },
@@ -257,6 +266,57 @@ def my_meters(request):
 
 
 @login_required
+def add_meter(request):
+    """Житель заводит свой прибор учёта с фото и документами."""
+    person = getattr(request.user, "person", None)
+    if person is None:
+        raise Http404("Учётная запись не привязана к жителю")
+
+    form = MeterSubmitForm(person, request.POST or None, request.FILES or None)
+
+    oversized = [f.name for f in request.FILES.getlist("documents") if f.size > 10 * 1024 * 1024]
+    if oversized:
+        messages.error(request, "Файлы больше 10 МБ: " + ", ".join(oversized) + ". Сожмите документ.")
+        return render(request, "meters/add_meter.html", {"form": form, "house": House.objects.first()})
+
+    if request.method == "POST" and form.is_valid():
+        meter = form.save(commit=False)
+        meter.review_status = Meter.Review.PENDING
+        meter.submitted_by = person
+        meter.submitted_at = timezone.now()
+        meter.status = Meter.Status.ACTIVE
+        photo = form.cleaned_data.get("photo")
+        if photo:
+            meter.photo = photo
+        meter.save()
+
+        for uploaded in request.FILES.getlist("documents"):
+            MeterDocument.objects.create(
+                meter=meter,
+                file=uploaded,
+                title=uploaded.name[:200],
+                uploaded_by=person,
+            )
+
+        send_to_staff(
+            "Новый прибор учёта на проверке",
+            (
+                f"{person.full_name} заявил прибор {meter.get_kind_display()} №{meter.serial} "
+                f"в кв. {meter.premise.number}.\n"
+                f"Проверить: /desk/meters/"
+            ),
+        )
+        messages.success(
+            request,
+            "Прибор отправлен на проверку. Правление сверит данные и документы, "
+            "после этого по прибору можно будет подавать показания.",
+        )
+        return redirect("my_meters")
+
+    return render(request, "meters/add_meter.html", {"form": form, "house": House.objects.first()})
+
+
+@login_required
 def meter_detail(request, pk):
     meter = get_object_or_404(Meter.objects.select_related("premise"), pk=pk)
 
@@ -284,6 +344,10 @@ def submit_reading(request):
 
     if not meter.premise.ownerships.filter(person__user=request.user).exists():
         return HttpResponseForbidden("Этот прибор не относится к вашим помещениям.")
+
+    if not meter.is_approved:
+        messages.error(request, "Прибор ещё не принят правлением — показания по нему пока не принимаются.")
+        return redirect("my_meters")
 
     raw = (request.POST.get("value") or "").replace(",", ".").replace(" ", "").strip()
     try:

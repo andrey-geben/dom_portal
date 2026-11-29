@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Приборы на проверке · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Приборы учёта на проверке</h1>
+    <div class="sub">Жители завели приборы — сверьте номер, поверку и документы.</div>
+  </div>
+  <div class="head-note">На проверке: <b>{{ pending|length }}</b></div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+{% if pending %}
+  {% for meter in pending %}
+  <section class="detail-card">
+    <div class="detail-grid">
+      <div class="detail-item"><div class="muted">Помещение</div><b>кв. {{ meter.premise.number }}</b></div>
+      <div class="detail-item"><div class="muted">Прибор</div><b>{{ meter.get_kind_display }}</b></div>
+      <div class="detail-item"><div class="muted">Заводской номер</div><b>{{ meter.serial }}</b></div>
+      <div class="detail-item"><div class="muted">Модель</div><b>{{ meter.model_name|default:"—" }}</b></div>
+      <div class="detail-item"><div class="muted">Установлен</div><b>{{ meter.installed_on|date:"d.m.Y"|default:"—" }}</b></div>
+      <div class="detail-item"><div class="muted">Поверка</div><b>{{ meter.verified_on|date:"d.m.Y"|default:"—" }}</b></div>
+      <div class="detail-item"><div class="muted">МПИ</div><b>{{ meter.mpi_months }} мес.</b></div>
+      <div class="detail-item"><div class="muted">Место</div><b>{{ meter.location|default:"—" }}</b></div>
+      <div class="detail-item"><div class="muted">Заявил</div><b>{{ meter.submitted_by|default:"—" }}</b></div>
+    </div>
+
+    {% if meter.photo %}
+      <div class="photo-grid">
+        <figure class="photo-item">
+          <a href="{{ meter.photo.url }}" target="_blank" rel="noopener">
+            <img src="{{ meter.photo.url }}" alt="Фото прибора">
+          </a>
+          <figcaption><span class="muted">фото прибора</span></figcaption>
+        </figure>
+      </div>
+    {% endif %}
+
+    {% if meter.documents.all %}
+      <div class="doc-list">
+        {% for document in meter.documents.all %}
+          <a href="{{ document.file.url }}" target="_blank" rel="noopener">{{ document.title }}</a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Документы не приложены.</p>
+    {% endif %}
+
+    <div class="head-actions">
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="meter" value="{{ meter.pk }}">
+        <button class="btn" type="submit" name="action" value="approve">Принять прибор</button>
+      </form>
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="meter" value="{{ meter.pk }}">
+        <input class="input input-reason" type="text" name="reason" maxlength="200" placeholder="Причина отклонения">
+        <button class="btn btn-ghost" type="submit" name="action" value="reject">Отклонить</button>
+      </form>
+    </div>
+  </section>
+  {% endfor %}
+{% else %}
+<section class="empty">
+  <h1>Заявок нет</h1>
+  <p>Когда житель добавит прибор, он появится здесь.</p>
+</section>
+{% endif %}
+
+{% if recent %}
+<section class="hint-card">
+  <b>Последние обработанные:</b>
+  {% for meter in recent %}
+    <div>
+      кв. {{ meter.premise.number }} · {{ meter.get_kind_display }} №{{ meter.serial }} —
+      {{ meter.get_review_status_display }}
+      {% if meter.reject_reason %}· {{ meter.reject_reason }}{% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

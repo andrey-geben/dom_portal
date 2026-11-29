@@ -3,14 +3,14 @@ from datetime import date, datetime
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.http import HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from core.models import House
 
-from .models import Reading
+from .models import Meter, Reading
 from .services import KIND_LABELS, due_meters, meter_owner, send_reminders
 
 
@@ -167,3 +167,46 @@ def export_readings(request):
     response["Content-Disposition"] = f'attachment; filename="readings_{period:%Y-%m}.xlsx"'
     workbook.save(response)
     return response
+
+
+@staff_member_required
+def desk_meters(request):
+    """Проверка приборов, которые завели жители."""
+    if request.method == "POST":
+        meter = get_object_or_404(Meter, pk=request.POST.get("meter"))
+        action = request.POST.get("action")
+
+        if action == "approve":
+            meter.review_status = Meter.Review.APPROVED
+            meter.reject_reason = ""
+            meter.save(update_fields=["review_status", "reject_reason"])
+            messages.success(request, f"Прибор №{meter.serial} принят.")
+        elif action == "reject":
+            meter.review_status = Meter.Review.REJECTED
+            meter.reject_reason = (request.POST.get("reason") or "")[:200]
+            meter.save(update_fields=["review_status", "reject_reason"])
+            messages.warning(request, f"Прибор №{meter.serial} отклонён.")
+
+        return redirect("desk_meters")
+
+    pending = (
+        Meter.objects.filter(review_status=Meter.Review.PENDING)
+        .select_related("premise", "submitted_by")
+        .prefetch_related("documents")
+        .order_by("submitted_at")
+    )
+    recent = (
+        Meter.objects.exclude(review_status=Meter.Review.PENDING)
+        .select_related("premise")
+        .order_by("-id")[:15]
+    )
+
+    return render(
+        request,
+        "meters/desk_meters.html",
+        {
+            "pending": pending,
+            "recent": recent,
+            "house": House.objects.first(),
+        },
+    )

@@ -8,7 +8,12 @@
     <div class="eyebrow">ЛИЧНЫЙ КАБИНЕТ · {{ period|date:"F Y" }}</div>
     <h1>Мои приборы учёта</h1>
   </div>
-  <div class="head-note">Показания принимаются до 25 числа</div>
+  <div class="head-note">
+    Показания принимаются до 25 числа
+    <div class="head-actions-inline">
+      <a class="btn btn-small" href="{% url 'add_meter' %}">Добавить прибор</a>
+    </div>
+  </div>
 </section>
 
 {% if messages %}
@@ -36,6 +41,9 @@
         <td><b>кв. {{ row.meter.premise.number }}</b></td>
         <td>
           {{ row.meter.get_kind_display }}
+          {% if not row.meter.is_approved %}
+            <span class="chip chip-work">{{ row.meter.get_review_status_display }}</span>
+          {% endif %}
           <div class="muted"><a href="{% url 'meter_detail' row.meter.id %}">{{ row.meter.serial }}</a> · история</div>
         </td>
         <td>
@@ -63,6 +71,7 @@
           {% endif %}
         </td>
         <td>
+          {% if row.meter.is_approved %}
           <form method="post" action="{% url 'submit_reading' %}" class="reading-form">
             {% csrf_token %}
             <input type="hidden" name="meter" value="{{ row.meter.id }}">
@@ -71,6 +80,9 @@
                    aria-label="Новое показание">
             <button class="btn btn-small" type="submit">Подать</button>
           </form>
+          {% else %}
+            <span class="muted">после проверки</span>
+          {% endif %}
         </td>
       </tr>
       {% endfor %}
@@ -80,7 +92,8 @@
 {% else %}
 <section class="empty">
   <h1>Приборов пока нет</h1>
-  <p>За вами не закреплено ни одного помещения с прибором учёта. Обратитесь в правление ТСЖ.</p>
+  <p>За вами не закреплено ни одного помещения с прибором учёта. Добавьте прибор — правление проверит данные.</p>
+  <a class="btn" href="{% url 'add_meter' %}">Добавить прибор</a>
 </section>
 {% endif %}
 {% endblock %}

@@ -1,14 +1,33 @@
 from django.contrib import admin
 
-from .models import Meter, Reading, VerificationNotice
+from .models import Meter, MeterDocument, Reading, VerificationNotice
+
+
+class MeterDocumentInline(admin.TabularInline):
+    model = MeterDocument
+    extra = 0
+    fields = ("kind", "title", "file", "uploaded_by", "uploaded_at")
+    readonly_fields = ("uploaded_at",)
 
 
 @admin.register(Meter)
 class MeterAdmin(admin.ModelAdmin):
-    list_display = ("serial", "kind", "premise", "installed_on", "verified_on", "verification_label", "status")
-    list_filter = ("kind", "status")
+    list_display = (
+        "serial", "kind", "premise", "installed_on", "verified_on",
+        "verification_label", "status", "review_status", "submitted_by",
+    )
+    list_filter = ("kind", "status", "review_status")
     search_fields = ("serial", "premise__number", "model_name")
     autocomplete_fields = ["premise"]
+    inlines = [MeterDocumentInline]
+    readonly_fields = ("submitted_at",)
+
+
+@admin.register(MeterDocument)
+class MeterDocumentAdmin(admin.ModelAdmin):
+    list_display = ("title", "meter", "kind", "uploaded_by", "uploaded_at")
+    list_filter = ("kind",)
+    search_fields = ("title", "meter__serial")
 
 
 @admin.register(Reading)
