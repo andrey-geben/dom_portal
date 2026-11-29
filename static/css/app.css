@@ -872,3 +872,13 @@ h1, h2, h3, h4,
 
 .scan-preview[hidden] { display: none; }
 .btn:disabled, .btn[disabled] { opacity: .55; cursor: not-allowed; box-shadow: none; transform: none; }
+
+/* Подвал прижат к низу на коротких страницах */
+html { min-height: 100%; }
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.page { flex: 1 0 auto; width: 100%; }
+.footer { flex-shrink: 0; }
