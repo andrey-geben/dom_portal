@@ -34,6 +34,21 @@ class HomePageTests(TestCase):
 
         self.assertContains(response, "ул. Садовая, 52")
 
+    def test_home_shows_contacts_and_emergency(self):
+        House.objects.create(
+            address="ул. Садовая, 52",
+            management="ТСЖ «На садовой»",
+            management_phone="+7 (3435) 41-20-52",
+            emergency_phone="+7 (3435) 41-20-99",
+        )
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "Аварийные службы")
+        self.assertContains(response, "112")
+        self.assertContains(response, "41-20-52")
+        self.assertContains(response, "41-20-99")
+
 
 class PhoneLoginTests(TestCase):
     def setUp(self):

@@ -34,6 +34,11 @@ class HouseAdmin(admin.ModelAdmin):
                 "total_area", "living_area", "wall_material", "roof_type", "management",
             ),
         }),
+        ("Контакты и аварийные службы", {
+            "fields": (
+                "management_phone", "management_email", "management_hours", "emergency_phone",
+            ),
+        }),
         ("Служебное", {"fields": ("notes", "created_at", "updated_at"), "classes": ("collapse",)}),
     )
     readonly_fields = ("created_at", "updated_at")

@@ -35,6 +35,10 @@ class House(models.Model):
     wall_material = models.CharField("материал стен", max_length=80, blank=True)
     roof_type = models.CharField("крыша", max_length=80, blank=True)
     management = models.CharField("управление", max_length=120, blank=True)
+    management_phone = models.CharField("телефон УК/ТСЖ", max_length=40, blank=True)
+    management_email = models.EmailField("email УК/ТСЖ", blank=True)
+    management_hours = models.CharField("часы работы", max_length=120, blank=True)
+    emergency_phone = models.CharField("аварийная служба УК", max_length=40, blank=True)
     latitude = models.DecimalField("широта", max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField("долгота", max_digits=9, decimal_places=6, null=True, blank=True)
     data_source = models.CharField(

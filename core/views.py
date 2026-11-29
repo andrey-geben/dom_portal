@@ -46,7 +46,11 @@ def home(request):
         for house in houses
         if house.has_coords
     ]
-    return render(request, "core/home.html", {"houses": houses, "markers": markers})
+    return render(
+        request,
+        "core/home.html",
+        {"houses": houses, "markers": markers, "house": houses[0] if houses else None},
+    )
 
 
 def about(request):

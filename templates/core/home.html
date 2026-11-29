@@ -39,36 +39,91 @@
   {% endif %}
 </section>
 
-{% if houses %}
-<section class="house-grid">
-  {% for item in houses %}
-  <a class="house-card" href="{% url 'house_detail' item.pk %}">
-    <div class="house-card-head">
-      <div>
-        <div class="house-city">{{ item.city }}</div>
-        <h3>{{ item.address }}</h3>
-      </div>
-      <span class="house-arrow">→</span>
+<div class="home-layout">
+  <div class="home-list">
+    <h2 class="section-title">Список домов</h2>
+
+    {% if houses %}
+    <div class="house-grid">
+      {% for item in houses %}
+      <a class="house-card" href="{% url 'house_detail' item.pk %}">
+        <div class="house-card-head">
+          <div>
+            <div class="house-city">{{ item.city }}</div>
+            <h3>{{ item.address }}</h3>
+          </div>
+          <span class="house-arrow">→</span>
+        </div>
+        <div class="house-meta">
+          <span>{{ item.floors }} эт.</span>
+          <span>{{ item.entrances }} подъезд</span>
+          <span>{{ item.apartments_count }} кв.</span>
+          {% if item.year_built %}<span>{{ item.year_built }}</span>{% endif %}
+        </div>
+        {% if not item.has_coords %}
+          <div class="house-warn">нет координат — дом не на карте</div>
+        {% endif %}
+      </a>
+      {% endfor %}
     </div>
-    <div class="house-meta">
-      <span>{{ item.floors }} эт.</span>
-      <span>{{ item.entrances }} подъезд</span>
-      <span>{{ item.apartments_count }} кв.</span>
-      {% if item.year_built %}<span>{{ item.year_built }}</span>{% endif %}
-    </div>
-    {% if not item.has_coords %}
-      <div class="house-warn">нет координат — дом не на карте</div>
+    {% else %}
+    <section class="empty">
+      <h1>Домов пока нет</h1>
+      <p>Добавьте первый дом: укажите город и адрес, остальное портал подтянет из OpenStreetMap.</p>
+      {% if user.is_staff %}<a class="btn" href="{% url 'house_new' %}">Добавить дом</a>{% endif %}
+    </section>
     {% endif %}
-  </a>
-  {% endfor %}
-</section>
-{% else %}
-<section class="empty">
-  <h1>Домов пока нет</h1>
-  <p>Добавьте первый дом: укажите город и адрес, остальное портал подтянет из OpenStreetMap.</p>
-  {% if user.is_staff %}<a class="btn" href="{% url 'house_new' %}">Добавить дом</a>{% endif %}
-</section>
-{% endif %}
+  </div>
+
+  <aside class="home-aside">
+    {% if house %}
+    <section class="contact-card">
+      <h3>Управляющая организация</h3>
+      <div class="contact-org">{{ house.management|default:"ТСЖ" }}</div>
+      <div class="contact-row">
+        <span>Телефон</span>
+        {% if house.management_phone %}
+          <a href="tel:{{ house.management_phone|cut:' ' }}">{{ house.management_phone }}</a>
+        {% else %}<span class="muted">не указан</span>{% endif %}
+      </div>
+      <div class="contact-row">
+        <span>Email</span>
+        {% if house.management_email %}
+          <a href="mailto:{{ house.management_email }}">{{ house.management_email }}</a>
+        {% else %}<span class="muted">не указан</span>{% endif %}
+      </div>
+      <div class="contact-row">
+        <span>Часы работы</span>
+        <span>{{ house.management_hours|default:"—" }}</span>
+      </div>
+      <div class="contact-row">
+        <span>Адрес</span>
+        <span>{{ house.city }}, {{ house.address }}</span>
+      </div>
+    </section>
+
+    <section class="contact-card emergency-card">
+      <h3>Аварийные службы</h3>
+      <ul class="contact-list">
+        <li><span>Пожарная охрана</span><b>101</b></li>
+        <li><span>Полиция</span><b>102</b></li>
+        <li><span>Скорая помощь</span><b>103</b></li>
+        <li><span>Газовая служба</span><b>104</b></li>
+        <li><span>Единый номер</span><b>112</b></li>
+        {% if house.emergency_phone %}
+        <li class="accent"><span>Аварийная УК</span><b>{{ house.emergency_phone }}</b></li>
+        {% endif %}
+      </ul>
+      <p class="muted contact-note">При угрозе жизни сначала звоните 112, затем в аварийную службу УК.</p>
+    </section>
+    {% else %}
+    <section class="contact-card">
+      <h3>Контакты</h3>
+      <p class="muted">Контакты появятся, когда будет добавлен дом.</p>
+    </section>
+    {% endif %}
+  </aside>
+</div>
 
 {{ markers|json_script:"markers-data" }}
 {% if markers %}
