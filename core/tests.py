@@ -34,6 +34,24 @@ class HomePageTests(TestCase):
 
         self.assertContains(response, "ул. Садовая, 52")
 
+    def test_plate_uses_configured_company(self):
+        House.objects.create(address="ул. Садовая, 52", management="ТСЖ «На садовой»")
+        portal = PortalSettings.get()
+        portal.company_name = "ООО «Управдом»"
+        portal.save()
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "ООО «Управдом»")
+        self.assertNotContains(response, "ТСЖ «На садовой»")
+
+    def test_plate_falls_back_to_house_management(self):
+        House.objects.create(address="ул. Садовая, 52", management="ТСЖ «На садовой»")
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "ТСЖ «На садовой»")
+
     def test_home_shows_contacts_and_emergency(self):
         House.objects.create(
             address="ул. Садовая, 52",

@@ -112,6 +112,15 @@ class VhsConnection(models.Model):
 class PortalSettings(models.Model):
     """Единые настройки портала, редактируются в админке."""
 
+    company_name = models.CharField(
+        "название организации",
+        max_length=160,
+        blank=True,
+        help_text=(
+            "Показывается в плашке на главной. Если пусто — берётся из ГИС ЖКХ "
+            "или из карточки первого дома."
+        ),
+    )
     yandex_maps_api_key = models.CharField(
         "API-ключ Яндекс.Карт",
         max_length=200,

@@ -136,12 +136,12 @@ class SyncHousesTests(TestCase):
         self.settings_obj.save()
 
     @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
-    @patch("giszhkh.sync.fetch_houses", return_value=[
+    @patch("giszhkh.sync.fetch_payload", return_value=([
         {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил", "floors": "14"},
         {"guid": "h-2", "address": "ул. Садовая, 54", "city": "Нижний Тагил", "floors": "9"},
-    ])
+    ], "ТСЖ «На садовой»"))
     def test_sync_creates_houses_with_coordinates(self, mocked_fetch, mocked_geocode):
-        from core.models import House
+        from core.models import House, PortalSettings
         from giszhkh.sync import sync_houses
 
         message = sync_houses(force=True)
@@ -152,11 +152,12 @@ class SyncHousesTests(TestCase):
         self.assertTrue(house.has_coords)
         self.assertEqual(house.floors, 14)
         self.assertEqual(house.data_source, House.Source.GIS)
+        self.assertEqual(PortalSettings.get().company_name, "ТСЖ «На садовой»")
 
     @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
-    @patch("giszhkh.sync.fetch_houses", return_value=[
+    @patch("giszhkh.sync.fetch_payload", return_value=([
         {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил"},
-    ])
+    ], ""))
     def test_second_sync_within_interval_is_skipped(self, mocked_fetch, mocked_geocode):
         from giszhkh.sync import sync_houses
 
@@ -167,9 +168,9 @@ class SyncHousesTests(TestCase):
         self.assertEqual(mocked_fetch.call_count, 1)
 
     @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
-    @patch("giszhkh.sync.fetch_houses", return_value=[
+    @patch("giszhkh.sync.fetch_payload", return_value=([
         {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил", "floors": "14"},
-    ])
+    ], ""))
     def test_repeat_force_updates_instead_of_duplicating(self, mocked_fetch, mocked_geocode):
         from core.models import House
         from giszhkh.sync import sync_houses
@@ -180,7 +181,7 @@ class SyncHousesTests(TestCase):
         self.assertEqual(House.objects.count(), 1)
         self.assertIn("обновлено: 1", message)
 
-    @patch("giszhkh.sync.fetch_houses", side_effect=__import__("giszhkh.client", fromlist=["GisError"]).GisError("нет связи"))
+    @patch("giszhkh.sync.fetch_payload", side_effect=__import__("giszhkh.client", fromlist=["GisError"]).GisError("нет связи"))
     def test_sync_error_is_recorded(self, mocked_fetch):
         from giszhkh.sync import sync_houses
 
@@ -189,3 +190,35 @@ class SyncHousesTests(TestCase):
         self.assertIn("Ошибка", message)
         self.settings_obj.refresh_from_db()
         self.assertFalse(self.settings_obj.last_sync_ok)
+
+    @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
+    @patch("giszhkh.sync.fetch_payload", return_value=([
+        {"guid": "h-9", "address": "ул. Садовая, 60", "city": "Нижний Тагил"},
+    ], "ООО «ГИС-Управление»"))
+    def test_manual_company_name_not_overwritten(self, mocked_fetch, mocked_geocode):
+        from core.models import PortalSettings
+        from giszhkh.sync import sync_houses
+
+        portal = PortalSettings.get()
+        portal.company_name = "ТСЖ «Ручное»"
+        portal.save()
+
+        sync_houses(force=True)
+
+        self.assertEqual(PortalSettings.get().company_name, "ТСЖ «Ручное»")
+
+
+class OrganizationNameTests(TestCase):
+    def test_parse_organization_name(self):
+        from giszhkh.client import parse_organization_name
+
+        xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <root><Organization><shortName>TSZh "Na sadovoy"</shortName></Organization></root>"""
+
+        self.assertEqual(parse_organization_name(xml), 'TSZh "Na sadovoy"')
+
+    def test_parse_without_organization(self):
+        from giszhkh.client import parse_organization_name
+
+        self.assertEqual(parse_organization_name(b"<root><House/></root>"), "")
+        self.assertEqual(parse_organization_name(b"broken"), "")

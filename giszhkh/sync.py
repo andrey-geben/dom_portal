@@ -8,7 +8,7 @@ from django.utils import timezone
 from core.geo import GeocodeError, geocode
 from core.models import House
 
-from .client import GisError, fetch_houses
+from .client import GisError, fetch_payload
 from .models import GisSettings
 
 
@@ -27,10 +27,13 @@ def sync_houses(force: bool = False) -> str:
         )
 
     try:
-        items = fetch_houses(settings_obj)
+        items, organization_name = fetch_payload(settings_obj)
     except GisError as exc:
         _record(settings_obj, ok=False, message=str(exc), count=0)
         return f"Ошибка синхронизации: {exc}"
+
+    if organization_name:
+        _apply_organization_name(organization_name)
 
     created = updated = placed = geo_failed = 0
 
@@ -76,6 +79,17 @@ def sync_houses(force: bool = False) -> str:
     )
     _record(settings_obj, ok=True, message=message, count=len(items))
     return message
+
+
+def _apply_organization_name(name: str) -> None:
+    """Название из ГИС ЖКХ — только если в настройках портала пусто."""
+    from core.models import PortalSettings
+
+    portal = PortalSettings.get()
+    if (portal.company_name or "").strip():
+        return
+    portal.company_name = name[:160]
+    portal.save(update_fields=["company_name"])
 
 
 def _record(settings_obj: GisSettings, ok: bool, message: str, count: int) -> None:

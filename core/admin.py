@@ -13,9 +13,16 @@ from .models import (
 
 @admin.register(PortalSettings)
 class PortalSettingsAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "yandex_maps_api_key", "updated_at")
+    list_display = ("__str__", "company_name", "yandex_maps_api_key", "updated_at")
     readonly_fields = ("updated_at",)
-    fields = ("yandex_maps_api_key", "updated_at")
+    fieldsets = (
+        ("Организация", {
+            "fields": ("company_name",),
+            "description": "Название в шапке главной. Пусто — подставится из ГИС ЖКХ или из дома.",
+        }),
+        ("Карта", {"fields": ("yandex_maps_api_key",)}),
+        ("Служебное", {"fields": ("updated_at",), "classes": ("collapse",)}),
+    )
 
     def has_add_permission(self, request):
         return not PortalSettings.objects.exists()

@@ -83,6 +83,12 @@ FIELD_ALIASES = {
 
 def fetch_houses(settings_obj: GisSettings | None = None) -> list[dict]:
     """Выгрузить дома организации из ГИС ЖКХ."""
+    houses, _ = fetch_payload(settings_obj)
+    return houses
+
+
+def fetch_payload(settings_obj: GisSettings | None = None) -> tuple[list[dict], str]:
+    """Дома организации и её название (если пришло в ответе)."""
     settings_obj = settings_obj or GisSettings.get()
 
     if not settings_obj.is_configured:
@@ -120,7 +126,29 @@ def fetch_houses(settings_obj: GisSettings | None = None) -> list[dict]:
     if not houses:
         raise GisError("Ответ получен, но домов в нём не найдено.")
 
-    return houses
+    return houses, parse_organization_name(response.content)
+
+
+ORG_ALIASES = ("shortname", "name", "fullname", "organizationname")
+
+
+def parse_organization_name(xml_bytes: bytes) -> str:
+    """Название организации из ответа ГИС ЖКХ, если оно там есть."""
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError:
+        return ""
+
+    for element in root.iter():
+        if _local(element.tag).lower() not in ("organization", "org", "organizationinfo"):
+            continue
+
+        fields = {_local(child.tag).lower(): (child.text or "").strip() for child in element}
+        for alias in ORG_ALIASES:
+            if fields.get(alias):
+                return fields[alias][:160]
+
+    return ""
 
 
 def parse_houses(xml_bytes: bytes) -> list[dict]:

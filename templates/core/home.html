@@ -9,11 +9,8 @@
     <div class="eyebrow">ПОРТАЛ УПРАВЛЕНИЯ ДОМАМИ</div>
     <div class="title-row">
       <h1>Дома под управлением</h1>
-      {% if companies %}
-        <span class="company-plate">
-          {{ companies.0 }}
-          {% if companies|length > 1 %}+{{ companies|length|add:"-1" }}{% endif %}
-        </span>
+      {% if company_name %}
+        <span class="company-plate">{{ company_name }}</span>
       {% endif %}
     </div>
     <div class="sub">Выберите дом на карте или в списке — откроется паспорт и рабочие разделы.</div>
