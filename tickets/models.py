@@ -104,7 +104,7 @@ class Ticket(models.Model):
         }.get(self.status, "chip-new")
 
     def save(self, *args, **kwargs):
-        if not self.due_at and self.status == self.Status.NEW:
+        if not self.due_at and self.status not in (self.Status.DONE, self.Status.REJECTED):
             self.due_at = timezone.now() + SLA.get(self.priority, SLA["normal"])
 
         super().save(*args, **kwargs)

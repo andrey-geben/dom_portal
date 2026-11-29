@@ -7,8 +7,7 @@ from django.utils import timezone
 
 from core.models import House, Ownership, Person, Premise, RegistrationRequest
 from meters.models import Meter, Reading, add_months
-from tickets.models import Ticket
-
+from tickets.models import SLA, Ticket
 
 class Command(BaseCommand):
     help = "Создаёт демонстрационные данные дома (идемпотентно)"
@@ -184,6 +183,9 @@ class Command(BaseCommand):
             if was_created and ticket.status == Ticket.Status.DONE:
                 ticket.closed_at = timezone.now()
                 ticket.save(update_fields=["closed_at"])
+            if ticket.due_at is None and ticket.status not in (Ticket.Status.DONE, Ticket.Status.REJECTED):
+                ticket.due_at = timezone.now() + SLA.get(ticket.priority, SLA["normal"])
+                ticket.save(update_fields=["due_at"])
             if premise and ticket.author_id is None:
                 ownership = (
                     premise.ownerships.filter(is_owner=True, date_to__isnull=True)

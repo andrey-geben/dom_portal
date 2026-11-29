@@ -109,3 +109,69 @@ class TicketSubmitTests(TestCase):
 
         self.assertContains(response, own.number)
         self.assertNotContains(response, foreign.number)
+
+
+class DeskTicketTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+        self.staff = get_user_model().objects.create_user(
+            username="staff_desk", password="x", is_staff=True, first_name="Пётр"
+        )
+        self.ticket = Ticket.objects.create(
+            house=self.house, premise=self.premise, title="Течёт кран", category=Ticket.Category.PLUMBING
+        )
+
+    def test_requires_staff(self):
+        self.assertEqual(self.client.get(reverse("desk_tickets")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("desk_ticket", args=[self.ticket.pk])).status_code, 302)
+
+    def test_close_requires_resolution(self):
+        self.client.force_login(self.staff)
+
+        self.client.post(
+            reverse("desk_ticket", args=[self.ticket.pk]),
+            {"action": "save", "status": Ticket.Status.DONE, "assigned_to": "Слесарь", "resolution": ""},
+        )
+
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, Ticket.Status.NEW)
+
+    def test_close_with_resolution(self):
+        self.client.force_login(self.staff)
+
+        self.client.post(
+            reverse("desk_ticket", args=[self.ticket.pk]),
+            {
+                "action": "save",
+                "status": Ticket.Status.DONE,
+                "assigned_to": "Слесарь УК",
+                "resolution": "Заменён сифон.",
+            },
+        )
+
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, Ticket.Status.DONE)
+        self.assertEqual(self.ticket.resolution, "Заменён сифон.")
+        self.assertIsNotNone(self.ticket.closed_at)
+        self.assertEqual(self.ticket.assigned_to, "Слесарь УК")
+
+    def test_take_sets_assignee(self):
+        self.client.force_login(self.staff)
+
+        self.client.post(reverse("desk_ticket", args=[self.ticket.pk]), {"action": "take"})
+
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, Ticket.Status.ACCEPTED)
+        self.assertEqual(self.ticket.assigned_to, "Пётр")
+
+    def test_overdue_filter(self):
+        overdue = Ticket.objects.create(house=self.house, premise=self.premise, title="Просроченная")
+        overdue.due_at = timezone.now() - timedelta(hours=2)
+        overdue.save()
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("desk_tickets"), {"overdue": "1", "status": "open"})
+
+        self.assertContains(response, overdue.number)
+        self.assertNotContains(response, self.ticket.number)

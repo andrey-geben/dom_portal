@@ -16,6 +16,7 @@ from core.services import RegistrationError, approve_registration, notify_staff,
 from meters.models import Meter, Reading
 from meters.services import due_meters, meter_history, summarize_history
 from tickets.models import Ticket
+from tickets.services import open_tickets, overdue_tickets
 
 
 def home(request):
@@ -76,16 +77,14 @@ def register(request):
 @staff_member_required
 def desk(request):
     pending = RegistrationRequest.objects.filter(status=RegistrationRequest.Status.PENDING).count()
-    open_tickets = Ticket.objects.filter(
-        status__in=[Ticket.Status.NEW, Ticket.Status.ACCEPTED, Ticket.Status.IN_PROGRESS]
-    ).count()
     return render(
         request,
         "core/desk.html",
         {
             "pending": pending,
             "due": len(due_meters()),
-            "open_tickets": open_tickets,
+            "open_tickets": open_tickets().count(),
+            "overdue_tickets": overdue_tickets().count(),
             "house": House.objects.first(),
         },
     )

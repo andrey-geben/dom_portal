@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Очередь заявок · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Очередь заявок</h1>
+  </div>
+  <div class="head-note">
+    Открытых: <b>{{ open_count }}</b> · просрочено: <b class="text-warn">{{ overdue_count }}</b>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<form method="get" class="filter-bar">
+  <select class="input" name="status" aria-label="Статус">
+    <option value="open" {% if status_filter == "open" %}selected{% endif %}>Открытые</option>
+    <option value="all" {% if status_filter == "all" %}selected{% endif %}>Все</option>
+    <option value="new" {% if status_filter == "new" %}selected{% endif %}>Новые</option>
+    <option value="accepted" {% if status_filter == "accepted" %}selected{% endif %}>Принятые</option>
+    <option value="in_progress" {% if status_filter == "in_progress" %}selected{% endif %}>В работе</option>
+    <option value="done" {% if status_filter == "done" %}selected{% endif %}>Выполненные</option>
+    <option value="rejected" {% if status_filter == "rejected" %}selected{% endif %}>Отклонённые</option>
+  </select>
+
+  <select class="input" name="category" aria-label="Категория">
+    <option value="">Все категории</option>
+    {% for value, label in categories %}
+      <option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <label class="check-inline">
+    <input type="checkbox" name="overdue" value="1" {% if only_overdue %}checked{% endif %}>
+    только просроченные
+  </label>
+
+  <button class="btn btn-small" type="submit">Показать</button>
+</form>
+
+{% if tickets %}
+<div class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>Номер</th>
+        <th>Заявка</th>
+        <th>Категория</th>
+        <th>Статус</th>
+        <th>Срок</th>
+        <th>Исполнитель</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ticket in tickets %}
+      <tr>
+        <td><b>{{ ticket.number }}</b></td>
+        <td>
+          {{ ticket.title }}
+          <div class="muted">
+            {% if ticket.premise %}кв. {{ ticket.premise.number }}{% else %}общая зона{% endif %}
+            {% if ticket.author %} · {{ ticket.author.full_name }}{% endif %}
+          </div>
+        </td>
+        <td><span class="muted">{{ ticket.get_category_display }}</span></td>
+        <td>
+          <span class="chip {{ ticket.status_css }}">{{ ticket.get_status_display }}</span>
+          {% if ticket.is_overdue %}<div class="overdue">просрочена</div>{% endif %}
+        </td>
+        <td>
+          {% if ticket.due_at %}{{ ticket.due_at|date:"d.m H:i" }}{% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td>
+          {% if ticket.assigned_to %}{{ ticket.assigned_to }}{% else %}<span class="muted">не назначен</span>{% endif %}
+        </td>
+        <td><a class="btn btn-small btn-ghost" href="{% url 'desk_ticket' ticket.pk %}">Открыть</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty">
+  <h1>Заявок нет</h1>
+  <p>По выбранному фильтру ничего не найдено. Попробуйте «Все» или снимите «только просроченные».</p>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Заявка {{ ticket.number }} · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_tickets' %}">← Очередь заявок</a></div>
+    <h1>№{{ ticket.number }} · {{ ticket.title }}</h1>
+    <div class="sub">
+      {{ ticket.get_category_display }}
+      {% if ticket.premise %} · кв. {{ ticket.premise.number }}{% else %} · общая зона{% endif %}
+    </div>
+  </div>
+  <div class="head-note">
+    <span class="chip {{ ticket.status_css }}">{{ ticket.get_status_display }}</span>
+    {% if ticket.is_overdue %}<div class="overdue">просрочена</div>{% endif %}
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<section class="detail-card">
+  <div class="detail-grid">
+    <div class="detail-item"><div class="muted">Автор</div><b>{{ ticket.author.full_name|default:"—" }}</b></div>
+    <div class="detail-item"><div class="muted">Создана</div><b>{{ ticket.created_at|date:"d.m.Y H:i" }}</b></div>
+    <div class="detail-item"><div class="muted">Срок</div><b>{% if ticket.due_at %}{{ ticket.due_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</b></div>
+    <div class="detail-item"><div class="muted">Закрыта</div><b>{% if ticket.closed_at %}{{ ticket.closed_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</b></div>
+  </div>
+
+  {% if ticket.description %}
+    <div class="detail-desc">{{ ticket.description|linebreaksbr }}</div>
+  {% endif %}
+</section>
+
+<section class="form-card">
+  <h3>Решение по заявке</h3>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+
+    <div class="form-row">
+      <label class="field-label" for="status">Статус</label>
+      <select class="input" id="status" name="status">
+        {% for value, label in statuses %}
+          <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row">
+      <label class="field-label" for="assigned_to">Исполнитель</label>
+      <input class="input" id="assigned_to" name="assigned_to" maxlength="120"
+             value="{{ ticket.assigned_to }}" placeholder="Слесарь УК, подрядчик, сотрудник ТСЖ">
+    </div>
+
+    <div class="form-row">
+      <label class="field-label" for="resolution">Что сделано или причина отказа</label>
+      <textarea class="input input-area" id="resolution" name="resolution" rows="3"
+                placeholder="Например: заменён сифон, течь устранена">{{ ticket.resolution }}</textarea>
+      <div class="muted">Обязательно при закрытии и отклонении.</div>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn" type="submit" name="action" value="save">Сохранить</button>
+      {% if ticket.status == "new" %}
+        <button class="btn btn-ghost" type="submit" name="action" value="take">Принять в работу</button>
+      {% endif %}
+    </div>
+  </form>
+</section>
+{% endblock %}
