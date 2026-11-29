@@ -1,9 +1,11 @@
 from datetime import date
+from io import BytesIO
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from openpyxl import load_workbook
 
 from core.models import House, Ownership, Person, Premise
 from meters.models import Meter, Reading, VerificationNotice
@@ -129,3 +131,36 @@ class VerificationPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Поверка приборов учёта")
         self.assertContains(response, "HVS-0001")
+
+
+class ExportTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+        self.meter = Meter.objects.create(
+            premise=self.premise, kind=Meter.Kind.COLD_WATER, serial="HVS-0001"
+        )
+        Reading.objects.create(meter=self.meter, period=date(2026, 10, 1), value=10)
+        Reading.objects.create(meter=self.meter, period=date(2026, 11, 1), value=15)
+        self.staff = get_user_model().objects.create_user(username="staff", password="x", is_staff=True)
+
+    def test_page_requires_staff(self):
+        response = self.client.get(reverse("export_page"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_export_builds_xlsx(self):
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("export_readings"), {"period": "2026-11"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("spreadsheetml", response["Content-Type"])
+        workbook = load_workbook(BytesIO(response.content))
+        sheet = workbook.active
+        self.assertEqual(sheet["A1"].value, "Показания приборов учёта за 11.2026")
+        self.assertEqual(sheet["A3"].value, "Квартира")
+        self.assertEqual(sheet["A4"].value, "1")
+        self.assertEqual(sheet["D4"].value, 15)
+        self.assertEqual(sheet["E4"].value, 10)
+        self.assertEqual(sheet["F4"].value, 5)
+        self.assertEqual(sheet["A5"].value, None)

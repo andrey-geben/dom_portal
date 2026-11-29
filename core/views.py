@@ -14,7 +14,7 @@ from core.forms import PhoneLoginForm, RegistrationForm
 from core.models import House, Person, Premise, RegistrationRequest, normalize_phone
 from core.services import RegistrationError, approve_registration, notify_staff, reject_registration
 from meters.models import Meter, Reading
-from meters.services import meter_history, summarize_history
+from meters.services import due_meters, meter_history, summarize_history
 
 
 def home(request):
@@ -70,6 +70,16 @@ def register(request):
         return redirect("login")
 
     return render(request, "core/register.html", {"form": form, "house": House.objects.first()})
+
+
+@staff_member_required
+def desk(request):
+    pending = RegistrationRequest.objects.filter(status=RegistrationRequest.Status.PENDING).count()
+    return render(
+        request,
+        "core/desk.html",
+        {"pending": pending, "due": len(due_meters()), "house": House.objects.first()},
+    )
 
 
 @staff_member_required

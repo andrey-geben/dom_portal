@@ -169,6 +169,23 @@ class RegistrationTests(TestCase):
         self.assertFalse(Person.objects.filter(phone_normalized="+79000000042").exists())
 
 
+class DeskTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(username="desk_staff", password="x", is_staff=True)
+
+    def test_requires_staff(self):
+        response = self.client.get(reverse("desk"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_renders_for_staff(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("desk"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Панель правления")
+        self.assertContains(response, "Выгрузка показаний")
+
+
 class MeterHistoryTests(TestCase):
     def setUp(self):
         self.house = House.objects.create(address="ул. Садовая, 52")

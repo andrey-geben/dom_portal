@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Выгрузка показаний · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Выгрузка показаний</h1>
+  </div>
+  <div class="head-note">Для передачи в УК</div>
+</section>
+
+<section class="export-card">
+  <h3>Excel за расчётный месяц</h3>
+  <p class="muted">
+    В файле — квартира, прибор, заводской номер, показание, предыдущее значение, расход,
+    источник и дата передачи. Один лист на месяц, с фильтром по столбцам.
+  </p>
+
+  <form method="get" action="{% url 'export_readings' %}" class="export-form">
+    <label class="field-label" for="period">Месяц</label>
+    <input class="input" type="month" id="period" name="period" value="{{ period|date:'Y-m' }}">
+    <button class="btn" type="submit">Скачать Excel</button>
+  </form>
+
+  <div class="export-note">
+    Показаний за {{ period|date:"m.Y" }}: <b>{{ count }}</b>.
+    {% if not count %}За этот месяц данных нет — выберите другой период.{% endif %}
+  </div>
+</section>
+
+<section class="hint-card">
+  <b>Что дальше с файлом.</b> Его можно отправить в УК письмом или загрузить в их систему, если она
+  принимает Excel. Формат колонок совпадает с тем, что обычно просят управляющие компании.
+</section>
+{% endblock %}
