@@ -1,7 +1,8 @@
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core.models import House
@@ -11,6 +12,9 @@ from inspections.services import (
     build_checklist,
     claim_defect,
     mark_defect_fixed,
+    plan_year,
+    send_inspection_reminders,
+    upcoming_inspections,
     verify_defect,
 )
 
@@ -196,3 +200,59 @@ class DefectWorkflowTests(TestCase):
     def test_list_requires_staff(self):
         self.assertEqual(self.client.get(reverse("desk_defects")).status_code, 302)
         self.assertEqual(self.client.get(reverse("desk_defect", args=[self.defect.pk])).status_code, 302)
+
+
+class AnnualPlanTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.staff = get_user_model().objects.create_user(username="plan_staff", password="x", is_staff=True)
+
+    def test_plan_created_once(self):
+        created = plan_year(self.house, 2027)
+        again = plan_year(self.house, 2027)
+
+        self.assertEqual(len(created), 6)
+        self.assertEqual(again, [])
+        self.assertEqual(Inspection.objects.filter(planned_date__year=2027).count(), 6)
+        self.assertTrue(all(item.items.exists() for item in created))
+
+    def test_upcoming_includes_overdue(self):
+        plan_year(self.house, 2027)
+        overdue = Inspection.objects.filter(planned_date__year=2027).first()
+        overdue.planned_date = date.today() - timedelta(days=2)
+        overdue.save(update_fields=["planned_date"])
+
+        upcoming = list(upcoming_inspections(days=30))
+
+        self.assertIn(overdue, upcoming)
+
+    def test_plan_button(self):
+        self.client.force_login(self.staff)
+        year = date.today().year + 1
+
+        response = self.client.post(reverse("desk_inspections"), {"action": "plan"})
+
+        self.assertRedirects(response, reverse("desk_inspections"))
+        self.assertEqual(Inspection.objects.filter(planned_date__year=year).count(), 6)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class InspectionReminderTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.staff = get_user_model().objects.create_user(
+            username="rem_staff", password="x", is_staff=True, email="staff@example.ru"
+        )
+        self.inspection = Inspection.objects.create(
+            house=self.house,
+            planned_date=date.today() + timedelta(days=10),
+        )
+
+    def test_reminder_sent_once_per_week(self):
+        first = send_inspection_reminders()
+        second = send_inspection_reminders()
+
+        self.assertEqual(first["sent"], 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(second["sent"], 0)
+        self.assertEqual(second["skipped"], 1)

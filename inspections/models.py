@@ -37,6 +37,7 @@ class Inspection(models.Model):
     fact_date = models.DateField("фактическая дата", null=True, blank=True)
     inspector = models.CharField("кто проводил", max_length=120, blank=True)
     notes = models.TextField("примечания", blank=True)
+    reminded_at = models.DateTimeField("напоминание отправлено", null=True, blank=True)
     created_at = models.DateTimeField("создан", auto_now_add=True)
 
     class Meta:

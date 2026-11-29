@@ -17,6 +17,21 @@
   {% endfor %}
 {% endif %}
 
+<form method="post" class="action-row">
+  {% csrf_token %}
+  <div class="action-text">
+    {% if upcoming %}
+      В ближайшие 30 дней осмотров: <b>{{ upcoming }}</b>.
+    {% elif nearest %}
+      Ближайший осмотр: <b>{{ nearest.planned_date|date:"d.m.Y" }}</b>.
+    {% else %}
+      План на год ещё не сформирован.
+    {% endif %}
+    Годовой план — весенний, осенний и четыре частичных по элементам — создаётся одной кнопкой.
+  </div>
+  <button class="btn" type="submit" name="action" value="plan">Спланировать {{ next_year }}</button>
+</form>
+
 <form method="get" class="filter-bar">
   <select class="input" name="status" aria-label="Статус">
     <option value="">Все осмотры</option>

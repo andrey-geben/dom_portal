@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from core.models import House, Ownership, Person, Premise, RegistrationRequest
 from inspections.models import Defect, Element, Inspection, InspectionItem
-from inspections.services import build_checklist
+from inspections.services import build_checklist, plan_year
 from meters.models import Meter, Reading, add_months
 from tickets.models import SLA, Ticket, TicketPhoto
 
@@ -286,6 +286,8 @@ class Command(BaseCommand):
         )
         if spring_created:
             build_checklist(spring)
+
+        plan_year(house, date.today().year + 1)
 
         demo_defects = [
             dict(

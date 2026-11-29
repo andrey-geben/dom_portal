@@ -9,11 +9,25 @@ from core.models import House
 
 from .forms import DefectForm
 from .models import Defect, Element, Inspection, InspectionItem
-from .services import build_checklist, claim_defect, mark_defect_fixed, verify_defect
+from .services import (
+    build_checklist,
+    claim_defect,
+    mark_defect_fixed,
+    plan_year,
+    upcoming_inspections,
+    verify_defect,
+)
 
 
 @staff_member_required
 def desk_inspections(request):
+    if request.method == "POST" and request.POST.get("action") == "plan":
+        house = House.objects.first()
+        year = date.today().year + 1
+        created = plan_year(house, year)
+        messages.success(request, f"План на {year} год: создано осмотров — {len(created)}.")
+        return redirect("desk_inspections")
+
     inspections = Inspection.objects.select_related("house").order_by("-planned_date")
 
     status_filter = request.GET.get("status", "")
@@ -31,6 +45,11 @@ def desk_inspections(request):
             "status_filter": status_filter,
             "planned": planned,
             "overdue": overdue,
+            "upcoming": upcoming_inspections().count(),
+            "nearest": Inspection.objects.filter(status=Inspection.Status.PLANNED)
+            .order_by("planned_date")
+            .first(),
+            "next_year": date.today().year + 1,
             "statuses": Inspection.Status.choices,
             "house": House.objects.first(),
         },
