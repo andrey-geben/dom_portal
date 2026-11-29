@@ -16,7 +16,7 @@ from core.services import RegistrationError, approve_registration, notify_staff,
 from meters.models import Meter, Reading
 from meters.services import due_meters, meter_history, summarize_history
 from tickets.models import Ticket
-from tickets.services import open_tickets, overdue_tickets
+from tickets.services import month_stats
 
 
 def home(request):
@@ -83,8 +83,7 @@ def desk(request):
         {
             "pending": pending,
             "due": len(due_meters()),
-            "open_tickets": open_tickets().count(),
-            "overdue_tickets": overdue_tickets().count(),
+            "stats": month_stats(),
             "house": House.objects.first(),
         },
     )

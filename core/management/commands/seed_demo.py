@@ -1,6 +1,6 @@
 """Демо-данные: дом Садовая 52, 97 квартир, приборы и показания."""
 import io
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
@@ -214,6 +214,20 @@ class Command(BaseCommand):
                     ticket.save(update_fields=["author"])
             tickets_created += int(was_created)
         self.stdout.write(f"Заявок создано: {tickets_created}")
+
+        backdate = {
+            "Дует из входной двери": (timedelta(days=4), timedelta(days=3, hours=2)),
+            "Засор водосточной воронки": (timedelta(days=6), timedelta(days=5, hours=6)),
+            "Протечка под мойкой": (timedelta(days=1), None),
+        }
+        for title, (created_delta, closed_delta) in backdate.items():
+            ticket = Ticket.objects.filter(house=house, title=title).first()
+            if ticket is None:
+                continue
+            updates = {"created_at": timezone.now() - created_delta}
+            if closed_delta is not None:
+                updates["closed_at"] = timezone.now() - closed_delta
+            Ticket.objects.filter(pk=ticket.pk).update(**updates)
 
         photos_created = 0
         for ticket in Ticket.objects.filter(house=house):

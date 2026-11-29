@@ -10,7 +10,13 @@ from core.services import send_to_staff
 
 from .forms import TicketForm
 from .models import Ticket, TicketPhoto
-from .services import OPEN_STATUSES, apply_changes, open_tickets, overdue_tickets
+from .services import (
+    OPEN_STATUSES,
+    apply_changes,
+    notify_status_change,
+    open_tickets,
+    overdue_tickets,
+)
 
 
 def notify_new_ticket(ticket: Ticket) -> int:
@@ -126,9 +132,11 @@ def desk_ticket(request, pk):
         action = request.POST.get("action", "save")
 
         if action == "take":
+            old_status = ticket.status
             ticket.status = Ticket.Status.ACCEPTED
             ticket.assigned_to = (ticket.assigned_to or request.user.get_full_name() or request.user.username)[:120]
             ticket.save()
+            notify_status_change(ticket, old_status)
             messages.success(request, f"Заявка №{ticket.number} принята в работу.")
             return redirect("desk_ticket", pk=ticket.pk)
 
@@ -158,6 +166,7 @@ def desk_ticket(request, pk):
             return redirect("desk_ticket", pk=ticket.pk)
 
         status = request.POST.get("status") or ticket.status
+        old_status = ticket.status
         try:
             apply_changes(
                 ticket,
@@ -168,6 +177,7 @@ def desk_ticket(request, pk):
         except ValueError as exc:
             messages.error(request, str(exc))
         else:
+            notify_status_change(ticket, old_status)
             messages.success(request, f"Заявка №{ticket.number} сохранена.")
         return redirect("desk_ticket", pk=ticket.pk)
 

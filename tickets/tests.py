@@ -14,6 +14,7 @@ from PIL import Image
 
 from core.models import House, Ownership, Person, Premise
 from tickets.models import Ticket, TicketPhoto
+from tickets.services import month_stats
 
 TEST_MEDIA = Path(settings.BASE_DIR) / "test-media"
 
@@ -245,3 +246,48 @@ class TicketPhotoTests(TestCase):
         )
 
         self.assertEqual(TicketPhoto.objects.count(), 0)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class TicketNotifyTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+        self.author = Person.objects.create(
+            full_name="Волков В. В.", phone="+7 900 000-00-09", email="resident@example.ru"
+        )
+        self.ticket = Ticket.objects.create(
+            house=self.house, premise=self.premise, author=self.author, title="Течёт кран"
+        )
+        self.staff = get_user_model().objects.create_user(username="staff_notify", password="x", is_staff=True)
+
+    def test_close_notifies_author(self):
+        self.client.force_login(self.staff)
+
+        self.client.post(
+            reverse("desk_ticket", args=[self.ticket.pk]),
+            {"action": "save", "status": Ticket.Status.DONE, "resolution": "Кран заменён."},
+        )
+
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertIn("resident@example.ru", message.to)
+        self.assertIn(self.ticket.number, message.subject)
+        self.assertIn("Выполнена", message.body)
+
+    def test_no_mail_without_status_change(self):
+        self.client.force_login(self.staff)
+
+        self.client.post(
+            reverse("desk_ticket", args=[self.ticket.pk]),
+            {"action": "save", "status": Ticket.Status.NEW, "assigned_to": "Слесарь"},
+        )
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_month_stats_counts(self):
+        stats = month_stats()
+
+        self.assertGreaterEqual(stats["created"], 1)
+        self.assertEqual(stats["open"], 1)
+        self.assertIsNone(stats["avg_hours"])

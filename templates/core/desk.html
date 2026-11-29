@@ -11,7 +11,7 @@
   <div class="head-note">Только для сотрудников</div>
 </section>
 
-<section class="cards">
+<section class="cards cards-4">
   <a class="card card-link" href="{% url 'registrations' %}">
     <div class="card-num">{{ pending }}</div>
     <h3>Заявки на регистрацию</h3>
@@ -25,10 +25,10 @@
   </a>
 
   <a class="card card-link" href="{% url 'desk_tickets' %}">
-    <div class="card-num">{{ open_tickets }}</div>
+    <div class="card-num">{{ stats.open }}</div>
     <h3>Открытые заявки</h3>
     <p class="muted">
-      Новые, принятые и в работе. Просрочено: <b>{{ overdue_tickets }}</b>.
+      Новые, принятые и в работе. Просрочено: <b>{{ stats.overdue }}</b>.
       Очередь со сроками и закрытием.
     </p>
   </a>
@@ -38,6 +38,16 @@
     <h3>Выгрузка показаний</h3>
     <p class="muted">Файл за месяц для передачи в УК: показания, расход, источник, дата.</p>
   </a>
+</section>
+
+<section class="month-strip">
+  <div><b>{{ stats.created }}</b><span>создано за месяц</span></div>
+  <div><b>{{ stats.closed }}</b><span>закрыто за месяц</span></div>
+  <div>
+    <b>{% if stats.avg_hours %}{{ stats.avg_hours|floatformat:1 }}{% else %}—{% endif %}</b>
+    <span>ч среднее закрытие</span>
+  </div>
+  <div><b>{{ stats.overdue }}</b><span>просрочено</span></div>
 </section>
 
 <section class="hint-card">
