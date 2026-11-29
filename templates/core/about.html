@@ -240,11 +240,12 @@
 </section>
 {% endif %}
 
-<section class="about-block">
+<section class="about-block" id="contacts">
   <h2>Контакты</h2>
-  <p>
-    Вопросы по работе портала — председателю правления ТСЖ.
-    {% if house %}{{ house.management|default:"ТСЖ" }}, {{ house.city }}, {{ house.address }}.{% endif %}
-  </p>
+  <p>Вопросы по работе портала — автору: <b>Andrey Geben</b>.</p>
+  <div class="about-contacts">
+    <a class="footer-link" href="https://vk.ru/andrey.geben" target="_blank" rel="noopener">ВКонтакте</a>
+    <a class="footer-link" href="https://github.com/andrey-geben" target="_blank" rel="noopener">GitHub</a>
+  </div>
 </section>
 {% endblock %}
