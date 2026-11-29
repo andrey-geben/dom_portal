@@ -4,9 +4,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from core.models import Person
+from core.models import House, Ownership, Person, Premise
 from video.models import Camera
-from video.vhs import VhsError, fetch_streams
+from video.vhs import VhsError, cameras_for, fetch_streams
 
 STREAMS = [
     {"path": "yard-1", "camera_id": 1, "camera_name": "Двор", "webrtc_url": "http://127.0.0.1:8889/yard-1/"},
@@ -76,3 +76,55 @@ class SsoCookieTests(TestCase):
         data = URLSafeTimedSerializer("shared-secret", salt="vhs-sso").loads(cookie)
         self.assertEqual(data["username"], "+79000000012")
         self.assertEqual(data["role"], "viewer")
+
+
+class ResidentCameraAccessTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="40", floor=4, area=40)
+        self.user = get_user_model().objects.create_user(username="+79000000013")
+        self.person = Person.objects.create(full_name="Четвёртов Ч. Ч.", phone="+7 900 000-00-13", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+
+        Camera.objects.create(name="Холл 4", place=Camera.Place.LIFT_HALL, floor=4, stream_path="hall-4")
+        Camera.objects.create(name="Холл 7", place=Camera.Place.LIFT_HALL, floor=7, stream_path="hall-7")
+        Camera.objects.create(name="Вход", place=Camera.Place.ENTRANCE, floor=1, stream_path="entrance-1")
+        Camera.objects.create(name="Парковка", place=Camera.Place.PARKING, stream_path="parking-1")
+        Camera.objects.create(name="Двор", place=Camera.Place.YARD, stream_path="yard-1")
+        Camera.objects.create(name="Подвал", place=Camera.Place.BASEMENT, stream_path="basement-1")
+        Camera.objects.create(name="Лифт", place=Camera.Place.LIFT, stream_path="lift-1")
+        self.staff = get_user_model().objects.create_user(username="cam_boss", password="x", is_staff=True)
+
+    def test_resident_sees_own_floor_ground_and_parking(self):
+        names = set(cameras_for(self.user).values_list("name", flat=True))
+
+        self.assertEqual(names, {"Холл 4", "Вход", "Парковка"})
+
+    def test_staff_sees_everything(self):
+        names = set(cameras_for(self.staff).values_list("name", flat=True))
+
+        self.assertIn("Холл 7", names)
+        self.assertIn("Двор", names)
+        self.assertEqual(len(names), 7)
+
+    def test_page_requires_login(self):
+        self.assertEqual(self.client.get(reverse("my_cameras")).status_code, 302)
+
+    @override_settings(VHS_STREAMER_URL="", VHS_API_KEY="")
+    def test_page_renders_without_vhs(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("my_cameras"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Холл 4")
+        self.assertNotContains(response, "Холл 7")
+        self.assertContains(response, "Видео сейчас недоступно")
+
+    @override_settings(VHS_STREAMER_URL="", VHS_API_KEY="", VHS_SECURITY_URL="")
+    def test_no_archive_link_without_security(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("my_cameras"))
+
+        self.assertNotContains(response, "Журнал и архив")

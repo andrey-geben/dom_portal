@@ -340,6 +340,7 @@ class Command(BaseCommand):
             ("Кабина лифта 1", Camera.Place.LIFT, None, "lift-1"),
             ("Выход на крышу", Camera.Place.ROOF, 14, "roof-1"),
             ("Вход в подвал", Camera.Place.BASEMENT, None, "basement-1"),
+            ("Парковка", Camera.Place.PARKING, None, "parking-1"),
         ]
         cameras_created = 0
         for order, (name, place, floor, path) in enumerate(demo_cameras):

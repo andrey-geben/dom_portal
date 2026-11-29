@@ -13,6 +13,7 @@ class Camera(models.Model):
         LIFT = "lift", "Кабина лифта"
         BASEMENT = "basement", "Подвал"
         ROOF = "roof", "Крыша"
+        PARKING = "parking", "Парковка"
 
     name = models.CharField("название", max_length=120)
     place = models.CharField("место", max_length=20, choices=Place.choices, default=Place.ENTRANCE)

@@ -1,11 +1,12 @@
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
 from core.models import House
 
 from .models import Camera
-from .vhs import VhsError, fetch_streams, import_streams, security_url
+from .vhs import VhsError, cameras_for, fetch_streams, import_streams, security_available, security_url
 
 
 @staff_member_required
@@ -42,6 +43,42 @@ def desk_cameras(request):
             "online": sum(1 for row in rows if row["stream"]),
             "total": len(rows),
             "streams_available": len(streams),
+            "security_url": security_url(),
+            "security_ready": security_available(),
+            "house": House.objects.first(),
+        },
+    )
+
+
+@login_required
+def my_cameras(request):
+    """Камеры для жителя: только свой этаж, первый этаж и парковка."""
+    cameras = cameras_for(request.user)
+    rows = []
+
+    streams_error = None
+    try:
+        live = {stream.get("path"): stream for stream in fetch_streams()}
+    except VhsError as exc:
+        live = {}
+        streams_error = str(exc)
+
+    for camera in cameras:
+        rows.append(
+            {
+                "camera": camera,
+                "stream": live.get(camera.stream_path),
+                "is_parking": camera.place == Camera.Place.PARKING,
+            }
+        )
+
+    return render(
+        request,
+        "video/my_cameras.html",
+        {
+            "rows": rows,
+            "streams_error": streams_error,
+            "security_ready": security_available(),
             "security_url": security_url(),
             "house": House.objects.first(),
         },

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Камеры дома · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</div>
+    <h1>Камеры дома</h1>
+    <div class="sub">
+      Доступны камеры вашего этажа, первого этажа и парковки.
+      {% if user.is_staff %}Вы видите все камеры как сотрудник.{% endif %}
+    </div>
+  </div>
+</section>
+
+{% if streams_error %}
+  <div class="flash error">
+    Видео сейчас недоступно: {{ streams_error }}
+    <div class="muted">Список камер и архив остаются доступными.</div>
+  </div>
+{% endif %}
+
+{% if rows %}
+<div class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>Камера</th>
+        <th>Место</th>
+        <th>Этаж</th>
+        <th>Статус</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><b>{{ row.camera.name }}</b></td>
+        <td><span class="muted">{{ row.camera.get_place_display }}</span></td>
+        <td>{% if row.is_parking %}парковка{% else %}{{ row.camera.floor|default:"—" }}{% endif %}</td>
+        <td>
+          {% if row.stream %}
+            <span class="chip chip-done">онлайн</span>
+          {% else %}
+            <span class="chip chip-reject">нет потока</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if row.stream.webrtc_url %}
+            <a class="btn btn-small btn-ghost" href="{{ row.stream.webrtc_url }}" target="_blank" rel="noopener">Смотреть</a>
+          {% endif %}
+          {% if security_ready %}
+            <a class="btn btn-small btn-ghost" href="{{ security_url }}/" target="_blank" rel="noopener">Журнал и архив</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty">
+  <h1>Камер для показа нет</h1>
+  <p>Камеры вашего этажа, первого этажа и парковки появятся здесь, когда правление их настроит.</p>
+</section>
+{% endif %}
+
+<section class="hint-card">
+  <b>Почему так.</b> Житель видит только общие зоны своего этажа и входную группу — это защищает
+  приватность соседей. Оперативный журнал и архив записей открываются в VHS-Security, если модуль
+  подключён; без него портал работает без раздела видео.
+</section>
+{% endblock %}
