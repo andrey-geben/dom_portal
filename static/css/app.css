@@ -846,3 +846,29 @@ h1, h2, h3, h4,
 .map > div { max-width: none !important; }
 .ymaps-2-1-79-map, .ymaps-2-1-79-map-copyrights-promo { max-width: none !important; }
 .map { position: relative; overflow: hidden; }
+
+/* Съёмка показаний камерой */
+.scan-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.scan-photo, .scan-result {
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 2px;
+  box-shadow: 6px 6px 0 rgba(28, 23, 19, .12); padding: 18px;
+}
+.scan-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; min-height: 260px; border: 2px dashed var(--ink); cursor: pointer;
+  text-align: center; padding: 20px; background: #fffdf7;
+}
+.scan-drop.compact { min-height: 90px; }
+.scan-drop input { display: none; }
+.scan-drop-icon { font-size: 30px; }
+.scan-preview { width: 100%; display: block; margin-top: 12px; border: 2px solid var(--ink); }
+.scan-status { font-size: 13px; margin-bottom: 12px; color: var(--text); }
+.scan-status.error { color: #a52a2a; }
+.scan-hint { margin-top: 12px; font-size: 11.5px; line-height: 1.5; }
+.scan-link { margin-top: 6px; display: inline-block; }
+@media (max-width: 900px) {
+  .scan-layout { grid-template-columns: 1fr; }
+}
+
+.scan-preview[hidden] { display: none; }
+.btn:disabled, .btn[disabled] { opacity: .55; cursor: not-allowed; box-shadow: none; transform: none; }

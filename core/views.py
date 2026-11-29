@@ -333,6 +333,24 @@ def add_meter(request):
 
 
 @login_required
+def scan_meter(request, pk):
+    """Съёмка счётчика камерой телефона и распознавание цифр."""
+    meter = get_object_or_404(Meter.objects.select_related("premise"), pk=pk)
+
+    if not meter.premise.ownerships.filter(person__user=request.user).exists():
+        raise Http404("Прибор не найден")
+
+    period = date.today().replace(day=1)
+    last = meter.readings.exclude(period=period).order_by("-period").first()
+
+    return render(
+        request,
+        "core/scan_meter.html",
+        {"meter": meter, "last": last, "period": period, "house": House.objects.first()},
+    )
+
+
+@login_required
 def meter_detail(request, pk):
     meter = get_object_or_404(Meter.objects.select_related("premise"), pk=pk)
 

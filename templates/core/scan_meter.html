@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Снять показание · {{ meter.serial }}{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_meters' %}">← Мои приборы</a></div>
+    <h1>Показание с камеры</h1>
+    <div class="sub">
+      {{ meter.get_kind_display }} · {{ meter.serial }} · кв. {{ meter.premise.number }}
+      {% if last %} · предыдущее {{ last.value|floatformat:"-3" }} за {{ last.period|date:"m.Y" }}{% endif %}
+    </div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<div class="scan-layout">
+  <section class="scan-photo">
+    <label class="scan-drop" for="photo" id="drop">
+      <span class="scan-drop-icon">📷</span>
+      <b>Снять счётчик</b>
+      <span class="muted">Камера или фото из галереи</span>
+      <input type="file" id="photo" name="photo" accept="image/*" capture="environment">
+    </label>
+    <img id="preview" class="scan-preview" alt="Фото счётчика" hidden>
+    <canvas id="work" hidden></canvas>
+  </section>
+
+  <section class="scan-result">
+    <div class="scan-status" id="status">Выберите фото — покажем распознанные цифры.</div>
+    <button class="btn btn-wide" type="button" id="recognize" disabled>Распознать цифры</button>
+
+    <form method="post" action="{% url 'submit_reading' %}" class="stack-form">
+      {% csrf_token %}
+      <input type="hidden" name="meter" value="{{ meter.id }}">
+      <div class="form-row">
+        <label class="field-label" for="value">Показание за {{ period|date:"m.Y" }}</label>
+        <input class="input" id="value" name="value" inputmode="decimal"
+               placeholder="{% if last %}{{ last.value|floatformat:'-3' }}{% else %}0{% endif %}">
+      </div>
+      <button class="btn btn-wide" type="submit">Отправить показание</button>
+    </form>
+
+    <p class="muted scan-hint">
+      Проверьте цифры перед отправкой: блики, грязь и наклон могут исказить распознавание.
+      Если не получилось — введите вручную.
+    </p>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+  (function () {
+    const input = document.getElementById("photo");
+    const preview = document.getElementById("preview");
+    const canvas = document.getElementById("work");
+    const button = document.getElementById("recognize");
+    const status = document.getElementById("status");
+    const valueInput = document.getElementById("value");
+    const drop = document.getElementById("drop");
+
+    function setStatus(text, isError) {
+      status.textContent = text;
+      status.classList.toggle("error", Boolean(isError));
+    }
+
+    input.addEventListener("change", function () {
+      const file = input.files && input.files[0];
+      if (!file) return;
+
+      const image = new Image();
+      image.onload = function () {
+        const maxWidth = 1400;
+        const scale = Math.min(1, maxWidth / image.width);
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        enhance(context, canvas);
+
+        preview.src = canvas.toDataURL("image/jpeg", 0.9);
+        preview.hidden = false;
+        drop.classList.add("compact");
+        button.disabled = false;
+        setStatus("Фото готово. Нажмите «Распознать цифры».", false);
+      };
+      image.src = URL.createObjectURL(file);
+    });
+
+    function enhance(context, target) {
+      const data = context.getImageData(0, 0, target.width, target.height);
+      const pixels = data.data;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+        const contrast = gray > 140 ? 255 : gray < 90 ? 0 : gray;
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = contrast;
+      }
+      context.putImageData(data, 0, 0);
+    }
+
+    function pickDigits(text) {
+      const runs = (text.match(/\d{2,}/g) || []).sort(function (a, b) { return b.length - a.length; });
+      return runs.length ? runs[0] : "";
+    }
+
+    button.addEventListener("click", async function () {
+      if (typeof Tesseract === "undefined") {
+        setStatus("Библиотека распознавания не загрузилась. Введите показание вручную.", true);
+        return;
+      }
+
+      button.disabled = true;
+      setStatus("Распознаём… 0%", false);
+
+      try {
+        const worker = await Tesseract.createWorker("eng", 1, {
+          logger: function (info) {
+            if (info.status === "recognizing text") {
+              setStatus("Распознаём… " + Math.round((info.progress || 0) * 100) + "%", false);
+            }
+          }
+        });
+
+        await worker.setParameters({ tessedit_char_whitelist: "0123456789" });
+        const result = await worker.recognize(canvas);
+        await worker.terminate();
+
+        const digits = pickDigits(result.data.text || "");
+        if (digits) {
+          valueInput.value = digits;
+          setStatus("Распознано: " + digits + ". Проверьте и отправьте.", false);
+        } else {
+          setStatus("Цифры не распознаны. Сфотографируйте ближе или введите вручную.", true);
+        }
+      } catch (error) {
+        setStatus("Ошибка распознавания: " + error.message + ". Введите вручную.", true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  })();
+</script>
+{% endblock %}

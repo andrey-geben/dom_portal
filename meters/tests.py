@@ -267,3 +267,40 @@ class MeterSubmissionTests(TestCase):
         self.client.post(reverse("submit_reading"), {"meter": meter.pk, "value": "10"})
 
         self.assertFalse(meter.readings.exists())
+
+
+class ScanMeterTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="40", floor=4, area=40)
+        self.user = get_user_model().objects.create_user(username="+79000000031")
+        self.person = Person.objects.create(full_name="Сканов С. С.", phone="+7 900 000-00-31", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+        self.meter = Meter.objects.create(
+            premise=self.premise,
+            kind=Meter.Kind.COLD_WATER,
+            serial="SCAN-1",
+            mpi_months=72,
+        )
+
+    def test_requires_login(self):
+        response = self.client.get(reverse("scan_meter", args=[self.meter.pk]))
+        self.assertEqual(response.status_code, 302)
+
+    def test_owner_opens_camera_page(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("scan_meter", args=[self.meter.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'capture="environment"')
+        self.assertContains(response, "Распознать цифры")
+        self.assertContains(response, "tesseract")
+
+    def test_foreign_meter_not_found(self):
+        other = get_user_model().objects.create_user(username="+79000000032")
+        self.client.force_login(other)
+
+        response = self.client.get(reverse("scan_meter", args=[self.meter.pk]))
+
+        self.assertEqual(response.status_code, 404)
