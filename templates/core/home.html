@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Дома под управлением · Дом · Портал{% endblock %}
+{% block page_class %}page-wide{% endblock %}
 
 {% block content %}
 <section class="head-row">
@@ -25,22 +26,8 @@
   {% endfor %}
 {% endif %}
 
-<section class="map-card">
-  {% if markers %}
-    <div id="map" class="map"></div>
-  {% else %}
-    <div class="map-empty">
-      <b>На карте пока нет домов.</b>
-      <p>Добавьте дом — портал найдёт адрес в OpenStreetMap и подставит координаты.</p>
-      {% if user.is_staff %}
-        <a class="btn" href="{% url 'house_new' %}">Добавить дом</a>
-      {% endif %}
-    </div>
-  {% endif %}
-</section>
-
 <div class="home-layout">
-  <div class="home-list">
+  <aside class="home-side home-left">
     <h2 class="section-title">Список домов</h2>
 
     {% if houses %}
@@ -69,13 +56,29 @@
     {% else %}
     <section class="empty">
       <h1>Домов пока нет</h1>
-      <p>Добавьте первый дом: укажите город и адрес, остальное портал подтянет из OpenStreetMap.</p>
+      <p>Добавьте дом: укажите город и адрес, остальное подтянется из OpenStreetMap.</p>
       {% if user.is_staff %}<a class="btn" href="{% url 'house_new' %}">Добавить дом</a>{% endif %}
     </section>
     {% endif %}
+  </aside>
+
+  <div class="home-center">
+    <section class="map-card">
+      {% if markers %}
+        <div id="map" class="map"></div>
+      {% else %}
+        <div class="map-empty">
+          <b>На карте пока нет домов.</b>
+          <p>Добавьте дом — портал найдёт адрес в OpenStreetMap и подставит координаты.</p>
+          {% if user.is_staff %}
+            <a class="btn" href="{% url 'house_new' %}">Добавить дом</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </section>
   </div>
 
-  <aside class="home-aside">
+  <aside class="home-side home-right">
     {% if house %}
     <section class="contact-card">
       <h3>Управляющая организация</h3>
