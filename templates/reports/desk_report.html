@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Отчёт по дому · {{ report.month|date:"m.Y" }}{% endblock %}
+
+{% block content %}
+<section class="head-row no-print">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Отчёт по дому</h1>
+  </div>
+  <div class="head-note">
+    <form method="get" class="month-form">
+      <input class="input" type="month" name="month" value="{{ month_value }}">
+      <button class="btn btn-small" type="submit">Показать</button>
+    </form>
+  </div>
+</section>
+
+<div class="print-btn-row no-print">
+  <button class="btn" type="button" onclick="window.print()">Печать</button>
+</div>
+
+{% if report %}
+<article class="report">
+  <div class="report-head">
+    <div class="act-org">{{ house.management|default:"ТСЖ" }}</div>
+    <h1>Отчёт о работе дома за {{ report.month|date:"F Y" }}</h1>
+    <div class="act-sub">{{ house.city }}, {{ house.address }}</div>
+  </div>
+
+  <h2 class="report-section">Заявки</h2>
+  <div class="report-strip">
+    <div><b>{{ report.tickets.created }}</b><span>создано</span></div>
+    <div><b>{{ report.tickets.closed }}</b><span>закрыто</span></div>
+    <div><b>{% if report.tickets.avg_hours %}{{ report.tickets.avg_hours|floatformat:1 }}{% else %}—{% endif %}</b><span>ч среднее закрытие</span></div>
+    <div><b>{{ report.tickets.overdue_now }}</b><span>просрочено сейчас</span></div>
+  </div>
+
+  {% if report.tickets.by_category %}
+  <table class="report-table">
+    <thead><tr><th>Категория</th><th>Заявок за период</th></tr></thead>
+    <tbody>
+      {% for row in report.tickets.by_category %}
+      <tr><td>{{ row.label }}</td><td>{{ row.total }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <h2 class="report-section">Дефекты</h2>
+  <div class="report-strip">
+    <div><b>{{ report.defects.found }}</b><span>выявлено</span></div>
+    <div><b>{{ report.defects.claimed }}</b><span>предъявлено УК</span></div>
+    <div><b>{{ report.defects.fixed }}</b><span>устранено</span></div>
+    <div><b>{{ report.defects.verified }}</b><span>проверено</span></div>
+    <div><b>{{ report.defects.open_now }}</b><span>открыто сейчас</span></div>
+    <div><b>{{ report.defects.critical_open }}</b><span>критичных</span></div>
+  </div>
+
+  {% if report.defects.open_list %}
+  <table class="report-table">
+    <thead><tr><th>Открытый дефект</th><th>Элемент</th><th>Критичность</th><th>Выявлен</th><th>Статус</th></tr></thead>
+    <tbody>
+      {% for defect in report.defects.open_list %}
+      <tr>
+        <td>{{ defect.title }}</td>
+        <td>{{ defect.get_element_display }}</td>
+        <td>{{ defect.get_severity_display }}</td>
+        <td>{{ defect.found_at|date:"d.m.Y" }}</td>
+        <td>{{ defect.get_status_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <h2 class="report-section">Осмотры</h2>
+  <div class="report-strip">
+    <div><b>{{ report.inspections.planned }}</b><span>запланировано</span></div>
+    <div><b>{{ report.inspections.done }}</b><span>проведено</span></div>
+    <div><b>{{ report.inspections.overdue_now }}</b><span>просрочено</span></div>
+  </div>
+
+  <h2 class="report-section">Показания</h2>
+  <div class="report-strip">
+    <div><b>{{ report.readings.meters }}</b><span>приборов в работе</span></div>
+    <div><b>{{ report.readings.submitted }}</b><span>подано за месяц</span></div>
+    <div><b>{{ report.readings.share }}%</b><span>доля подавших</span></div>
+  </div>
+
+  <div class="act-sign">
+    <div>
+      <div class="muted">Председатель правления</div>
+      <div class="sign-line">______________________ / ________________</div>
+    </div>
+    <div>
+      <div class="muted">Дата</div>
+      <div class="sign-line">{{ report.end|date:"d.m.Y" }}</div>
+    </div>
+  </div>
+</article>
+{% else %}
+<section class="empty">
+  <h1>Дом не заведён</h1>
+  <p>Отчёт строится по данным дома. Сначала выполните <code>python manage.py seed_demo</code>.</p>
+</section>
+{% endif %}
+{% endblock %}

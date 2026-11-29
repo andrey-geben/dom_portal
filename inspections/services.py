@@ -110,7 +110,8 @@ def verify_defect(defect: Defect) -> Defect:
         raise ValueError("Проверить можно только устранённый дефект.")
 
     defect.status = Defect.Status.VERIFIED
-    defect.save(update_fields=["status"])
+    defect.verified_at = date.today()
+    defect.save(update_fields=["status", "verified_at"])
     return defect
 
 

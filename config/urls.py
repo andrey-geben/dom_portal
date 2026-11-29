@@ -6,6 +6,7 @@ from django.urls import path
 from core import views as core_views
 from inspections import views as inspection_views
 from meters import views as meter_views
+from reports import views as report_views
 from tickets import views as ticket_views
 
 urlpatterns = [
@@ -28,6 +29,7 @@ urlpatterns = [
     path("desk/defects/", inspection_views.desk_defects, name="desk_defects"),
     path("desk/defects/new/", inspection_views.create_defect, name="create_defect"),
     path("desk/defects/<int:pk>/", inspection_views.desk_defect, name="desk_defect"),
+    path("desk/reports/", report_views.desk_report, name="desk_report"),
     path("verification/", meter_views.verification, name="verification"),
     path("export/", meter_views.export_page, name="export_page"),
     path("export/readings.xlsx", meter_views.export_readings, name="export_readings"),

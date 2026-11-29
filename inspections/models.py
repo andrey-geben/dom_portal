@@ -132,6 +132,7 @@ class Defect(models.Model):
     found_at = models.DateField("выявлен", default=date.today)
     claimed_at = models.DateField("предъявлен", null=True, blank=True)
     fixed_at = models.DateField("устранён", null=True, blank=True)
+    verified_at = models.DateField("проверен", null=True, blank=True)
     created_at = models.DateTimeField("создан", auto_now_add=True)
 
     class Meta:
