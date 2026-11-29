@@ -7,8 +7,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from core.models import House
 
+from .forms import DefectForm
 from .models import Defect, Element, Inspection, InspectionItem
-from .services import build_checklist
+from .services import build_checklist, claim_defect, mark_defect_fixed, verify_defect
 
 
 @staff_member_required
@@ -104,3 +105,85 @@ def _save_results(request, inspection: Inspection) -> None:
             item.result = result
             item.comment = comment
             item.save(update_fields=["result", "comment"])
+
+
+@staff_member_required
+def desk_defects(request):
+    status_filter = request.GET.get("status", "open")
+    severity = request.GET.get("severity", "")
+    element = request.GET.get("element", "")
+
+    defects = Defect.objects.select_related("inspection")
+
+    if status_filter == "open":
+        defects = defects.filter(status__in=[Defect.Status.FOUND, Defect.Status.CLAIMED])
+    elif status_filter != "all":
+        defects = defects.filter(status=status_filter)
+
+    if severity:
+        defects = defects.filter(severity=severity)
+    if element:
+        defects = defects.filter(element=element)
+
+    defects = defects.order_by("-found_at")
+
+    open_defects = Defect.objects.filter(status__in=[Defect.Status.FOUND, Defect.Status.CLAIMED])
+    return render(
+        request,
+        "inspections/desk_defects.html",
+        {
+            "defects": defects,
+            "status_filter": status_filter,
+            "severity": severity,
+            "element": element,
+            "statuses": Defect.Status.choices,
+            "severities": Defect.Severity.choices,
+            "elements": Element.choices,
+            "open_count": open_defects.count(),
+            "critical_count": open_defects.filter(severity=Defect.Severity.CRITICAL).count(),
+            "house": House.objects.first(),
+        },
+    )
+
+
+@staff_member_required
+def desk_defect(request, pk):
+    defect = get_object_or_404(Defect.objects.select_related("inspection"), pk=pk)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "claim":
+                claim_defect(defect, request.POST.get("contractor", ""))
+            elif action == "fix":
+                mark_defect_fixed(defect)
+            elif action == "verify":
+                verify_defect(defect)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Статус дефекта обновлён.")
+        return redirect("desk_defect", pk=defect.pk)
+
+    return render(
+        request,
+        "inspections/desk_defect.html",
+        {"defect": defect, "house": House.objects.first()},
+    )
+
+
+@staff_member_required
+def create_defect(request):
+    house = House.objects.first()
+    form = DefectForm(request.POST or None)
+
+    if request.method == "POST" and form.is_valid():
+        defect = form.save(commit=False)
+        defect.house = house
+        defect.status = Defect.Status.FOUND
+        defect.found_at = date.today()
+        defect.save()
+        messages.success(request, "Дефект добавлен.")
+        return redirect("desk_defects")
+
+    return render(request, "inspections/defect_new.html", {"form": form, "house": house})

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Дефекты · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Дефекты дома</h1>
+  </div>
+  <div class="head-note">
+    Открытых: <b>{{ open_count }}</b> · критичных: <b class="text-warn">{{ critical_count }}</b>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<div class="head-actions">
+  <a class="btn" href="{% url 'create_defect' %}">Новый дефект</a>
+</div>
+
+<form method="get" class="filter-bar">
+  <select class="input" name="status" aria-label="Статус">
+    <option value="open" {% if status_filter == "open" %}selected{% endif %}>Открытые</option>
+    <option value="all" {% if status_filter == "all" %}selected{% endif %}>Все</option>
+    {% for value, label in statuses %}
+      <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <select class="input" name="severity" aria-label="Критичность">
+    <option value="">Любая критичность</option>
+    {% for value, label in severities %}
+      <option value="{{ value }}" {% if severity == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <select class="input" name="element" aria-label="Элемент">
+    <option value="">Все элементы</option>
+    {% for value, label in elements %}
+      <option value="{{ value }}" {% if element == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <button class="btn btn-small" type="submit">Показать</button>
+</form>
+
+{% if defects %}
+<div class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>Дефект</th>
+        <th>Элемент</th>
+        <th>Критичность</th>
+        <th>Статус</th>
+        <th>Выявлен</th>
+        <th>Подрядчик</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for defect in defects %}
+      <tr>
+        <td>
+          <b>{{ defect.title }}</b>
+          {% if defect.inspection %}<div class="muted">осмотр {{ defect.inspection.planned_date|date:"m.Y" }}</div>{% endif %}
+        </td>
+        <td><span class="muted">{{ defect.get_element_display }}</span></td>
+        <td><span class="chip sev-{{ defect.severity }}">{{ defect.get_severity_display }}</span></td>
+        <td>
+          {% if defect.status == "verified" or defect.status == "fixed" %}
+            <span class="chip chip-done">{{ defect.get_status_display }}</span>
+          {% elif defect.status == "claimed" %}
+            <span class="chip chip-work">{{ defect.get_status_display }}</span>
+          {% else %}
+            <span class="chip chip-new">{{ defect.get_status_display }}</span>
+          {% endif %}
+        </td>
+        <td>{{ defect.found_at|date:"d.m.Y" }}</td>
+        <td>{{ defect.contractor|default:"—" }}</td>
+        <td><a class="btn btn-small btn-ghost" href="{% url 'desk_defect' defect.pk %}">Открыть</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty">
+  <h1>Дефектов нет</h1>
+  <p>По выбранному фильтру ничего не найдено. Дефект можно создать вручную или из пункта осмотра.</p>
+</section>
+{% endif %}
+{% endblock %}

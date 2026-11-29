@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Новый дефект · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_defects' %}">← Дефекты</a></div>
+    <h1>Новый дефект</h1>
+  </div>
+  <div class="head-note">Выявлен сегодня</div>
+</section>
+
+<section class="form-card">
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="form-row">
+        <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="error">{{ field.errors.0 }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <button class="btn btn-wide" type="submit">Добавить дефект</button>
+  </form>
+</section>
+
+<section class="hint-card">
+  <b>Что дальше.</b> После создания дефект можно предъявить УК, отметить устранение и проверить.
+  Каждый шаг фиксирует дату — это доказательство при споре с управляющей компанией.
+</section>
+{% endblock %}

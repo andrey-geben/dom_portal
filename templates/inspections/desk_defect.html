@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}{{ defect.title }} · дефект{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_defects' %}">← Дефекты</a></div>
+    <h1>{{ defect.title }}</h1>
+    <div class="sub">
+      {{ defect.get_element_display }}
+      {% if defect.inspection %} · осмотр {{ defect.inspection.planned_date|date:"d.m.Y" }}{% endif %}
+    </div>
+  </div>
+  <div class="head-note">
+    <span class="chip sev-{{ defect.severity }}">{{ defect.get_severity_display }}</span>
+    <span class="chip {% if defect.is_open %}chip-work{% else %}chip-done{% endif %}">
+      {{ defect.get_status_display }}
+    </span>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<section class="detail-card">
+  <div class="detail-grid">
+    <div class="detail-item"><div class="muted">Выявлен</div><b>{{ defect.found_at|date:"d.m.Y" }}</b></div>
+    <div class="detail-item">
+      <div class="muted">Предъявлен</div>
+      <b>{% if defect.claimed_at %}{{ defect.claimed_at|date:"d.m.Y" }}{% else %}—{% endif %}</b>
+    </div>
+    <div class="detail-item">
+      <div class="muted">Устранён</div>
+      <b>{% if defect.fixed_at %}{{ defect.fixed_at|date:"d.m.Y" }}{% else %}—{% endif %}</b>
+    </div>
+    <div class="detail-item"><div class="muted">Подрядчик</div><b>{{ defect.contractor|default:"—" }}</b></div>
+  </div>
+
+  {% if defect.description %}
+    <div class="detail-desc">{{ defect.description|linebreaksbr }}</div>
+  {% endif %}
+</section>
+
+<section class="form-card">
+  <h3>Действие</h3>
+
+  {% if defect.status == "found" %}
+    <form method="post" class="stack-form">
+      {% csrf_token %}
+      <div class="form-row">
+        <label class="field-label" for="contractor">Кому предъявляем</label>
+        <input class="input" id="contractor" name="contractor" maxlength="120"
+               placeholder="УК «Квартал-НТ»" value="{{ defect.contractor }}">
+      </div>
+      <button class="btn" type="submit" name="action" value="claim">Предъявить УК</button>
+    </form>
+
+  {% elif defect.status == "claimed" %}
+    <p class="muted">Дефект предъявлен {{ defect.claimed_at|date:"d.m.Y" }}. Когда работы выполнены — отметьте устранение.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn" type="submit" name="action" value="fix">Отметить устранённым</button>
+    </form>
+
+  {% elif defect.status == "fixed" %}
+    <p class="muted">Устранён {{ defect.fixed_at|date:"d.m.Y" }}. Проверьте результат на месте и закройте дефект.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn" type="submit" name="action" value="verify">Проверено</button>
+    </form>
+
+  {% else %}
+    <p class="muted">Дефект проверен и закрыт. История сохранена.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -6,7 +6,13 @@ from django.urls import reverse
 
 from core.models import House
 from inspections.models import Defect, Element, Inspection, InspectionItem
-from inspections.services import CHECKLIST, build_checklist
+from inspections.services import (
+    CHECKLIST,
+    build_checklist,
+    claim_defect,
+    mark_defect_fixed,
+    verify_defect,
+)
 
 
 class ChecklistTests(TestCase):
@@ -145,3 +151,48 @@ class InspectionViewTests(TestCase):
         self.assertEqual(defect.title, item.question)
         item.refresh_from_db()
         self.assertEqual(item.result, InspectionItem.Result.DEFECT)
+
+
+class DefectWorkflowTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.defect = Defect.objects.create(
+            house=self.house, element=Element.ROOF, title="Протечка кровли"
+        )
+        self.staff = get_user_model().objects.create_user(username="defect_staff", password="x", is_staff=True)
+
+    def test_full_cycle(self):
+        claim_defect(self.defect, "УК «Квартал-НТ»")
+        self.assertEqual(self.defect.status, Defect.Status.CLAIMED)
+        self.assertEqual(self.defect.contractor, "УК «Квартал-НТ»")
+        self.assertIsNotNone(self.defect.claimed_at)
+
+        mark_defect_fixed(self.defect)
+        self.assertEqual(self.defect.status, Defect.Status.FIXED)
+        self.assertIsNotNone(self.defect.fixed_at)
+
+        verify_defect(self.defect)
+        self.assertEqual(self.defect.status, Defect.Status.VERIFIED)
+
+    def test_wrong_order_rejected(self):
+        with self.assertRaises(ValueError):
+            verify_defect(self.defect)
+
+        claim_defect(self.defect, "УК")
+        with self.assertRaises(ValueError):
+            claim_defect(self.defect, "УК")
+
+    def test_card_transition_via_post(self):
+        self.client.force_login(self.staff)
+
+        self.client.post(
+            reverse("desk_defect", args=[self.defect.pk]),
+            {"action": "claim", "contractor": "УК «Квартал-НТ»"},
+        )
+
+        self.defect.refresh_from_db()
+        self.assertEqual(self.defect.status, Defect.Status.CLAIMED)
+
+    def test_list_requires_staff(self):
+        self.assertEqual(self.client.get(reverse("desk_defects")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("desk_defect", args=[self.defect.pk])).status_code, 302)

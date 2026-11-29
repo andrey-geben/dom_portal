@@ -42,6 +42,15 @@
     </p>
   </a>
 
+  <a class="card card-link" href="{% url 'desk_defects' %}">
+    <div class="card-num">{{ open_defects }}</div>
+    <h3>Дефекты</h3>
+    <p class="muted">
+      Выявлены и предъявлены УК. Критичных: <b>{{ critical_defects }}</b>.
+      Жизненный цикл и даты.
+    </p>
+  </a>
+
   <a class="card card-link" href="{% url 'export_page' %}">
     <div class="card-num">XLSX</div>
     <h3>Выгрузка показаний</h3>
