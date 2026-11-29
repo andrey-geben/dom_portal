@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     # перекрывает наш и сервер снова слушает 8000 (порт занят BuildDoc).
     "core",
     "meters",
+    "tickets",
     "django.contrib.staticfiles",
 ]
 

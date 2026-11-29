@@ -3,9 +3,11 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 
 from core.models import House, Ownership, Person, Premise, RegistrationRequest
 from meters.models import Meter, Reading, add_months
+from tickets.models import Ticket
 
 
 class Command(BaseCommand):
@@ -125,5 +127,56 @@ class Command(BaseCommand):
             )
             requests_created += int(was_created)
         self.stdout.write(f"Заявок на регистрацию: {requests_created}")
+
+        demo_tickets = [
+            dict(
+                title="Протечка под мойкой",
+                premise="1",
+                category=Ticket.Category.PLUMBING,
+                priority=Ticket.Priority.URGENT,
+                status=Ticket.Status.NEW,
+                description="Вода на полу под раковиной, капает с сифона.",
+            ),
+            dict(
+                title="Не работает лампа в подъезде",
+                premise=None,
+                category=Ticket.Category.ELECTRIC,
+                priority=Ticket.Priority.NORMAL,
+                status=Ticket.Status.IN_PROGRESS,
+                assigned_to="Слесарь УК",
+                description="Вторая лампа на площадке 7 этажа.",
+            ),
+            dict(
+                title="Шум в стояке ГВС",
+                premise="12",
+                category=Ticket.Category.HEATING,
+                priority=Ticket.Priority.HIGH,
+                status=Ticket.Status.ACCEPTED,
+                description="Гул в стояке после включения горячей воды.",
+            ),
+            dict(
+                title="Засор водосточной воронки",
+                premise=None,
+                category=Ticket.Category.ROOF,
+                priority=Ticket.Priority.NORMAL,
+                status=Ticket.Status.DONE,
+                resolution="Воронка прочищена, вода уходит.",
+            ),
+        ]
+        tickets_created = 0
+        for data in demo_tickets:
+            number = data.pop("premise", None)
+            premise = Premise.objects.get(house=house, number=number) if number else None
+            ticket, was_created = Ticket.objects.get_or_create(
+                house=house,
+                title=data["title"],
+                premise=premise,
+                defaults=data,
+            )
+            if was_created and ticket.status == Ticket.Status.DONE:
+                ticket.closed_at = timezone.now()
+                ticket.save(update_fields=["closed_at"])
+            tickets_created += int(was_created)
+        self.stdout.write(f"Заявок создано: {tickets_created}")
 
         self.stdout.write(self.style.SUCCESS("Готово."))
