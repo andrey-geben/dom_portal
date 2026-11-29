@@ -41,6 +41,26 @@ class GisSettings(models.Model):
     certificate_password = models.CharField("пароль сертификата", max_length=200, blank=True)
     timeout_seconds = models.PositiveSmallIntegerField("таймаут, сек", default=30)
 
+    soap_action = models.CharField(
+        "операция SOAP",
+        max_length=80,
+        default="getHouseList",
+        help_text="Имя операции выгрузки домов по договору с ГИС ЖКХ.",
+    )
+    soap_namespace = models.CharField(
+        "пространство имён SOAP",
+        max_length=200,
+        default="http://dom.gosuslugi.ru/ogkh/common/types",
+    )
+
+    auto_sync = models.BooleanField("синхронизировать дома автоматически", default=True)
+    sync_interval_days = models.PositiveSmallIntegerField("интервал синхронизации, дней", default=30)
+
+    last_sync_at = models.DateTimeField("последняя синхронизация", null=True, blank=True)
+    last_sync_ok = models.BooleanField("синхронизация успешна", null=True, blank=True)
+    last_sync_message = models.CharField("результат синхронизации", max_length=300, blank=True)
+    synced_houses = models.PositiveIntegerField("загружено домов", default=0)
+
     last_check_at = models.DateTimeField("последняя проверка", null=True, blank=True)
     last_check_ok = models.BooleanField("проверка успешна", null=True, blank=True)
     last_check_message = models.CharField("результат проверки", max_length=300, blank=True)
@@ -68,3 +88,14 @@ class GisSettings(models.Model):
     @property
     def is_configured(self) -> bool:
         return bool(self.is_enabled and self.org_guid and self.effective_endpoint)
+
+    @property
+    def sync_due(self) -> bool:
+        """Пора ли синхронизировать дома."""
+        if not self.last_sync_at:
+            return True
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        return timezone.now() - self.last_sync_at >= timedelta(days=self.sync_interval_days)

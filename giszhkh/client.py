@@ -1,12 +1,17 @@
-"""Проверка доступности SOAP-сервисов ГИС ЖКХ."""
+"""Клиент SOAP-сервисов ГИС ЖКХ: проверка связи и выгрузка домов."""
 from __future__ import annotations
 
 import os
+import xml.etree.ElementTree as ET
 
 import requests
 from django.utils import timezone
 
 from .models import GisSettings
+
+
+class GisError(Exception):
+    """Ошибка обмена с ГИС ЖКХ."""
 
 
 def probe(settings_obj: GisSettings | None = None, save: bool = True) -> tuple[bool, str]:
@@ -34,11 +39,9 @@ def _check(settings_obj: GisSettings) -> tuple[bool, str]:
     if not endpoint:
         return False, "Не задан адрес SOAP-сервиса."
 
-    cert = None
-    if settings_obj.certificate:
-        cert = settings_obj.certificate.path
-        if not os.path.exists(cert):
-            return False, "Файл сертификата не найден на диске."
+    cert, cert_error = _certificate(settings_obj)
+    if cert_error:
+        return False, cert_error
 
     try:
         response = requests.get(
@@ -55,3 +58,108 @@ def _check(settings_obj: GisSettings) -> tuple[bool, str]:
         return True, "Сервис отвечает, WSDL доступен."
 
     return False, f"Сервис вернул HTTP {response.status_code}."[:290]
+
+
+SOAP_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="{namespace}">
+  <soap:Body>
+    <ns:{action}>
+      <ns:orgPPAGUID>{org}</ns:orgPPAGUID>
+    </ns:{action}>
+  </soap:Body>
+</soap:Envelope>"""
+
+FIELD_ALIASES = {
+    "guid": ("guid", "houseguid", "mkdguid", "id"),
+    "address": ("address", "fulladdress", "addressstring"),
+    "city": ("city", "settlement", "locality"),
+    "floors": ("floors", "floorcount", "floorscount"),
+    "entrances": ("entrances", "entrancecount"),
+    "year": ("yearbuilt", "buildyear", "year"),
+    "area": ("totalarea", "area"),
+    "cadastral": ("cadastralnumber", "cadastral"),
+}
+
+
+def fetch_houses(settings_obj: GisSettings | None = None) -> list[dict]:
+    """Выгрузить дома организации из ГИС ЖКХ."""
+    settings_obj = settings_obj or GisSettings.get()
+
+    if not settings_obj.is_configured:
+        raise GisError("ГИС ЖКХ не настроена: проверьте включение, orgPPAGUID и адрес сервиса.")
+
+    cert, cert_error = _certificate(settings_obj)
+    if cert_error:
+        raise GisError(cert_error)
+
+    body = SOAP_TEMPLATE.format(
+        namespace=settings_obj.soap_namespace,
+        action=settings_obj.soap_action,
+        org=settings_obj.org_guid,
+    )
+
+    try:
+        response = requests.post(
+            settings_obj.effective_endpoint,
+            data=body.encode("utf-8"),
+            timeout=settings_obj.timeout_seconds,
+            cert=cert,
+            verify=True,
+            headers={
+                "Content-Type": "application/soap+xml; charset=utf-8",
+                "SOAPAction": settings_obj.soap_action,
+            },
+        )
+    except requests.RequestException as exc:
+        raise GisError(f"Нет связи с ГИС ЖКХ: {exc}") from exc
+
+    if response.status_code != 200:
+        raise GisError(f"ГИС ЖКХ вернул HTTP {response.status_code}.")
+
+    houses = parse_houses(response.content)
+    if not houses:
+        raise GisError("Ответ получен, но домов в нём не найдено.")
+
+    return houses
+
+
+def parse_houses(xml_bytes: bytes) -> list[dict]:
+    """Разобрать ответ: элементы House с дочерними полями."""
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError as exc:
+        raise GisError(f"Не удалось разобрать ответ: {exc}") from exc
+
+    houses = []
+    for element in root.iter():
+        if _local(element.tag).lower() not in ("house", "mkd", "дом"):
+            continue
+
+        fields = {_local(child.tag).lower(): (child.text or "").strip() for child in element}
+        if not fields:
+            continue
+
+        house = {}
+        for key, aliases in FIELD_ALIASES.items():
+            for alias in aliases:
+                if fields.get(alias):
+                    house[key] = fields[alias]
+                    break
+
+        if house.get("address"):
+            houses.append(house)
+
+    return houses
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _certificate(settings_obj: GisSettings) -> tuple[str | None, str | None]:
+    if not settings_obj.certificate:
+        return None, None
+    path = settings_obj.certificate.path
+    if not os.path.exists(path):
+        return None, "Файл сертификата не найден на диске."
+    return path, None

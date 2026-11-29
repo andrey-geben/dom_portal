@@ -1,11 +1,15 @@
 from django.contrib import admin
 
 from .models import GisSettings
+from .sync import sync_houses
 
 
 @admin.register(GisSettings)
 class GisSettingsAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "is_enabled", "environment", "org_guid", "last_check_ok", "last_check_at")
+    list_display = (
+        "__str__", "is_enabled", "environment", "org_guid",
+        "auto_sync", "last_sync_ok", "last_sync_at", "synced_houses",
+    )
     fieldsets = (
         ("Подключение", {
             "fields": ("is_enabled", "environment", "endpoint_url", "org_guid", "timeout_seconds"),
@@ -21,15 +25,35 @@ class GisSettingsAdmin(admin.ModelAdmin):
                 "доверенных корневых сертификатов на сервере."
             ),
         }),
-        ("Последняя проверка", {
+        ("Синхронизация домов", {
+            "fields": (
+                "auto_sync", "sync_interval_days", "soap_action", "soap_namespace",
+                "last_sync_at", "last_sync_ok", "last_sync_message", "synced_houses",
+            ),
+            "description": (
+                "Дома выгружаются из ГИС ЖКХ по адресам и автоматически ставятся на карту. "
+                "Раз в месяц достаточно запускать <code>python manage.py gis_sync_houses</code> "
+                "по расписанию; вручную — действием «Синхронизировать дома сейчас»."
+            ),
+        }),
+        ("Последняя проверка связи", {
             "fields": ("last_check_at", "last_check_ok", "last_check_message"),
             "classes": ("collapse",),
         }),
     )
-    readonly_fields = ("last_check_at", "last_check_ok", "last_check_message")
+    readonly_fields = (
+        "last_check_at", "last_check_ok", "last_check_message",
+        "last_sync_at", "last_sync_ok", "last_sync_message", "synced_houses",
+    )
+    actions = ["sync_now"]
 
     def has_add_permission(self, request):
         return not GisSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    @admin.action(description="Синхронизировать дома из ГИС ЖКХ")
+    def sync_now(self, request, queryset):
+        message = sync_houses(force=True)
+        self.message_user(request, message)

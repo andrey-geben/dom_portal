@@ -83,3 +83,109 @@ class GisProbeTests(TestCase):
 
         self.assertFalse(ok)
         self.assertIn("503", message)
+
+
+SAMPLE_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope">
+  <soap:Body>
+    <getHouseListResponse xmlns="http://dom.gosuslugi.ru/ogkh/common/types">
+      <House>
+        <guid>house-1</guid>
+        <address>ul. Sadovaya, 52</address>
+        <city>Nizhny Tagil</city>
+        <floors>14</floors>
+        <entrances>1</entrances>
+        <yearBuilt>2003</yearBuilt>
+        <totalArea>6216.13</totalArea>
+        <cadastralNumber>66:56:0601008:500</cadastralNumber>
+      </House>
+      <House>
+        <guid>house-2</guid>
+        <address>ul. Sadovaya, 54</address>
+        <city>Nizhny Tagil</city>
+        <floors>9</floors>
+      </House>
+    </getHouseListResponse>
+  </soap:Body>
+</soap:Envelope>"""
+
+
+class ParseHousesTests(TestCase):
+    def test_parse_soap_response(self):
+        from giszhkh.client import parse_houses
+
+        houses = parse_houses(SAMPLE_XML)
+
+        self.assertEqual(len(houses), 2)
+        self.assertEqual(houses[0]["guid"], "house-1")
+        self.assertEqual(houses[0]["floors"], "14")
+        self.assertEqual(houses[0]["cadastral"], "66:56:0601008:500")
+
+    def test_parse_garbage(self):
+        from giszhkh.client import GisError, parse_houses
+
+        with self.assertRaises(GisError):
+            parse_houses(b"not xml")
+
+
+class SyncHousesTests(TestCase):
+    def setUp(self):
+        self.settings_obj = GisSettings.get()
+        self.settings_obj.is_enabled = True
+        self.settings_obj.org_guid = "org-guid"
+        self.settings_obj.save()
+
+    @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
+    @patch("giszhkh.sync.fetch_houses", return_value=[
+        {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил", "floors": "14"},
+        {"guid": "h-2", "address": "ул. Садовая, 54", "city": "Нижний Тагил", "floors": "9"},
+    ])
+    def test_sync_creates_houses_with_coordinates(self, mocked_fetch, mocked_geocode):
+        from core.models import House
+        from giszhkh.sync import sync_houses
+
+        message = sync_houses(force=True)
+
+        self.assertEqual(House.objects.count(), 2)
+        self.assertIn("Новых: 2", message)
+        house = House.objects.get(gis_guid="h-1")
+        self.assertTrue(house.has_coords)
+        self.assertEqual(house.floors, 14)
+        self.assertEqual(house.data_source, House.Source.GIS)
+
+    @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
+    @patch("giszhkh.sync.fetch_houses", return_value=[
+        {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил"},
+    ])
+    def test_second_sync_within_interval_is_skipped(self, mocked_fetch, mocked_geocode):
+        from giszhkh.sync import sync_houses
+
+        sync_houses(force=True)
+        message = sync_houses()
+
+        self.assertIn("не требуется", message)
+        self.assertEqual(mocked_fetch.call_count, 1)
+
+    @patch("giszhkh.sync.geocode", return_value={"lat": 57.9, "lon": 59.99})
+    @patch("giszhkh.sync.fetch_houses", return_value=[
+        {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил", "floors": "14"},
+    ])
+    def test_repeat_force_updates_instead_of_duplicating(self, mocked_fetch, mocked_geocode):
+        from core.models import House
+        from giszhkh.sync import sync_houses
+
+        sync_houses(force=True)
+        message = sync_houses(force=True)
+
+        self.assertEqual(House.objects.count(), 1)
+        self.assertIn("обновлено: 1", message)
+
+    @patch("giszhkh.sync.fetch_houses", side_effect=__import__("giszhkh.client", fromlist=["GisError"]).GisError("нет связи"))
+    def test_sync_error_is_recorded(self, mocked_fetch):
+        from giszhkh.sync import sync_houses
+
+        message = sync_houses(force=True)
+
+        self.assertIn("Ошибка", message)
+        self.settings_obj.refresh_from_db()
+        self.assertFalse(self.settings_obj.last_sync_ok)

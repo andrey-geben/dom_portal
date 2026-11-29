@@ -22,6 +22,7 @@ class House(models.Model):
     class Source(models.TextChoices):
         MANUAL = "manual", "Введено вручную"
         OSM = "osm", "OpenStreetMap"
+        GIS = "gis", "ГИС ЖКХ"
 
     name = models.CharField("название", max_length=120, default="Дом")
     city = models.CharField("город", max_length=80, default="Нижний Тагил")
@@ -44,6 +45,7 @@ class House(models.Model):
     data_source = models.CharField(
         "источник данных", max_length=10, choices=Source.choices, default=Source.MANUAL
     )
+    gis_guid = models.CharField("GUID дома в ГИС ЖКХ", max_length=60, blank=True, db_index=True)
     notes = models.TextField("примечания", blank=True)
     created_at = models.DateTimeField("создан", auto_now_add=True)
     updated_at = models.DateTimeField("обновлён", auto_now=True)
