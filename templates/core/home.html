@@ -146,6 +146,19 @@
     const container = document.getElementById("map");
     const yandexKey = "{{ yandex_key|escapejs }}";
     let started = false;
+    let activeMap = null;
+    let mapper = null;
+
+    function refit() {
+      if (mapper === "yandex" && activeMap) {
+        try { activeMap.container.fitToViewport(); } catch (error) {}
+      }
+      if (mapper === "leaflet" && activeMap) {
+        try { activeMap.invalidateSize(); } catch (error) {}
+      }
+    }
+    window.addEventListener("resize", refit);
+    setTimeout(refit, 400);
 
     function initLeaflet() {
       if (started) return;
@@ -195,6 +208,9 @@
       } else {
         map.fitBounds(points, { padding: [40, 40] });
       }
+      activeMap = map;
+      mapper = "leaflet";
+      setTimeout(refit, 200);
     }
 
     function initYandex() {
@@ -222,6 +238,9 @@
       if (data.length > 1) {
         map.setBounds(collection.getBounds(), { checkZoomRange: true, zoomMargin: 40 });
       }
+      activeMap = map;
+      mapper = "yandex";
+      setTimeout(refit, 200);
     }
 
     if (!data.length) return;

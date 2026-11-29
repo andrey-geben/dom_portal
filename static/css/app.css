@@ -741,3 +741,108 @@ h1, h2, h3, h4,
   white-space: nowrap;
   transform: translateY(-3px);
 }
+
+/* ============================================================
+   Мобильная версия
+   ============================================================ */
+.burger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  background: none;
+  border: 2px solid #ffd76a;
+  padding: 6px 7px;
+  cursor: pointer;
+}
+.burger span { display: block; width: 20px; height: 2px; background: #ffd76a; }
+.mobile-menu { display: none; }
+
+@media (max-width: 900px) {
+  .topbar { height: 58px; padding: 0 14px; gap: 10px; position: relative; z-index: 60; }
+  .nav { display: none; }
+  .topbar-addr { display: none; }
+  .topbar-user { display: none; }
+  .logo { font-size: 17px; }
+  .burger { display: inline-flex; margin-left: auto; }
+
+  body.menu-open .mobile-menu {
+    display: flex;
+    position: fixed;
+    top: 58px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #8f1d1d;
+    flex-direction: column;
+    padding: 12px 20px 28px;
+    z-index: 55;
+    overflow-y: auto;
+    border-top: 4px solid #1c1713;
+  }
+  .mobile-menu a {
+    color: #f5e8cf;
+    text-decoration: none;
+    padding: 13px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, .14);
+    font-family: "Oswald", "Arial Narrow", sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    font-size: 14px;
+  }
+  .mobile-menu a.on { color: #ffd76a; }
+  .mobile-auth { margin-top: auto; padding-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .mobile-user { color: #f0d9b5; font-size: 13px; }
+
+  .page { padding: 18px 14px 34px; }
+  .head-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .head-row h1 { font-size: 24px; padding-bottom: 10px; }
+  .company-plate { transform: none; }
+
+  .table-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-card table { min-width: 620px; }
+
+  .form-grid { grid-template-columns: 1fr; }
+  .auth { width: 100%; padding: 22px 18px; }
+  .cards, .home-layout, .about-grid, .house-grid { grid-template-columns: 1fr; }
+  .home-right { flex-direction: column; }
+  .map { height: 380px; }
+  .home-center .map { height: 380px; }
+  .photo-grid { grid-template-columns: repeat(2, 1fr); }
+  .footer { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .footer-right { flex-wrap: wrap; gap: 10px; }
+  .act { padding: 18px 14px; }
+  .act-sign { flex-direction: column; gap: 18px; }
+  .stack-form .btn, .form-actions .btn { width: 100%; }
+  .reading-form { flex-direction: column; align-items: stretch; }
+  .reading-form .btn { width: 100%; }
+}
+
+@media (max-width: 520px) {
+  .head-row h1 { font-size: 21px; }
+  .stat-value { font-size: 26px; }
+  .btn-wide { width: 100%; }
+  .detail-grid { grid-template-columns: 1fr; }
+  .modal-card { width: 96vw; }
+}
+
+/* Защита от горизонтального переполнения на узких экранах */
+@media (max-width: 900px) {
+  html, body { max-width: 100%; overflow-x: hidden; }
+  .page { width: 100%; }
+  .topbar { width: 100%; }
+  .auth { max-width: 100%; margin: 20px auto; }
+}
+
+/* Карта не должна выходить за панель */
+.map { position: relative; overflow: hidden; }
+.map > div { max-width: 100% !important; }
+.ymaps-2-1-79-map, .ymaps-2-1-79-map-copyrights-promo { max-width: 100% !important; }
+@media (max-width: 900px) {
+  .map, .home-center .map { height: 320px; }
+}
+
+/* Переопределяем жёсткое ограничение: карта сама подгоняется через fitToViewport */
+.map > div { max-width: none !important; }
+.ymaps-2-1-79-map, .ymaps-2-1-79-map-copyrights-promo { max-width: none !important; }
+.map { position: relative; overflow: hidden; }
