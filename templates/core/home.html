@@ -133,7 +133,8 @@
   (function () {
     const data = JSON.parse(document.getElementById("markers-data").textContent);
     if (!data.length || !window.L) return;
-    const map = L.map("map", { scrollWheelZoom: false });
+    const map = L.map("map", { scrollWheelZoom: false, attributionControl: true });
+    map.attributionControl.setPrefix(false);
 
     const esri = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
