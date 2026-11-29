@@ -156,6 +156,27 @@ class InspectionViewTests(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.result, InspectionItem.Result.DEFECT)
 
+    def test_act_requires_staff(self):
+        response = self.client.get(reverse("inspection_act", args=[self.inspection.pk]))
+        self.assertEqual(response.status_code, 302)
+
+    def test_act_renders_items_and_defects(self):
+        item = self.inspection.items.first()
+        Defect.objects.create(
+            house=self.house,
+            inspection=self.inspection,
+            element=item.element,
+            title="Трещина в кровле",
+        )
+        self.client.force_login(self.staff)
+
+        response = self.client.get(reverse("inspection_act", args=[self.inspection.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "АКТ ОСМОТРА")
+        self.assertContains(response, item.question)
+        self.assertContains(response, "Трещина в кровле")
+
 
 class DefectWorkflowTests(TestCase):
     def setUp(self):

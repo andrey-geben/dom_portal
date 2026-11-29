@@ -18,6 +18,7 @@
       {{ inspection.get_status_display }}
     </span>
     {% if inspection.is_overdue %}<div class="overdue">просрочен</div>{% endif %}
+    <div class="act-link"><a href="{% url 'inspection_act' inspection.pk %}">Акт осмотра →</a></div>
   </div>
 </section>
 

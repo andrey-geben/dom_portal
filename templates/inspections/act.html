@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Акт осмотра · {{ inspection.planned_date|date:"d.m.Y" }}{% endblock %}
+
+{% block content %}
+<div class="print-btn-row no-print">
+  <a class="btn btn-ghost" href="{% url 'desk_inspection' inspection.pk %}">← К осмотру</a>
+  <button class="btn" type="button" onclick="window.print()">Печать</button>
+</div>
+
+<article class="act">
+  <div class="act-head">
+    <div class="act-org">{{ house.management|default:"ТСЖ" }}</div>
+    <h1 class="act-title">АКТ ОСМОТРА ОБЩЕГО ИМУЩЕСТВА</h1>
+    <div class="act-sub">{{ house.city }}, {{ house.address }}</div>
+  </div>
+
+  <div class="act-meta">
+    <div><span class="muted">Вид осмотра:</span> <b>{{ inspection.get_kind_display }}</b></div>
+    <div><span class="muted">Плановая дата:</span> <b>{{ inspection.planned_date|date:"d.m.Y" }}</b></div>
+    <div><span class="muted">Фактическая дата:</span> <b>{% if inspection.fact_date %}{{ inspection.fact_date|date:"d.m.Y" }}{% else %}—{% endif %}</b></div>
+    <div><span class="muted">Проводил осмотр:</span> <b>{{ inspection.inspector|default:"—" }}</b></div>
+    <div><span class="muted">Проверено пунктов:</span> <b>{{ inspection.progress.checked }} из {{ inspection.progress.total }}</b></div>
+    <div><span class="muted">Статус:</span> <b>{{ inspection.get_status_display }}</b></div>
+  </div>
+
+  {% if inspection.notes %}
+    <p class="act-note">{{ inspection.notes }}</p>
+  {% endif %}
+
+  <h2 class="act-section">Результаты по конструктивным элементам</h2>
+
+  <table class="act-table">
+    <thead>
+      <tr>
+        <th class="col-element">Элемент</th>
+        <th>Пункт</th>
+        <th class="col-result">Результат</th>
+        <th class="col-comment">Замечание</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for group in groups %}
+        {% for item in group.items %}
+        <tr>
+          {% if forloop.first %}<td rowspan="{{ group.items|length }}" class="elem-cell">{{ group.element }}</td>{% endif %}
+          <td>{{ item.question }}</td>
+          <td class="res res-{{ item.result }}">{{ item.get_result_display }}</td>
+          <td>{{ item.comment }}</td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if defects %}
+  <h2 class="act-section">Выявленные дефекты</h2>
+  <table class="act-table">
+    <thead>
+      <tr>
+        <th>Дефект</th>
+        <th>Элемент</th>
+        <th>Критичность</th>
+        <th>Выявлен</th>
+        <th>Статус</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for defect in defects %}
+      <tr>
+        <td>{{ defect.title }}</td>
+        <td>{{ defect.get_element_display }}</td>
+        <td>{{ defect.get_severity_display }}</td>
+        <td>{{ defect.found_at|date:"d.m.Y" }}</td>
+        <td>{{ defect.get_status_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <div class="act-sign">
+    <div>
+      <div class="muted">Осмотр провёл</div>
+      <div class="sign-line">______________________ / {{ inspection.inspector|default:"________________" }}</div>
+    </div>
+    <div>
+      <div class="muted">Председатель правления</div>
+      <div class="sign-line">______________________ / ________________</div>
+    </div>
+  </div>
+
+  <div class="act-date">Дата составления акта: {% if inspection.fact_date %}{{ inspection.fact_date|date:"d.m.Y" }}{% else %}{% now "d.m.Y" %}{% endif %}</div>
+</article>
+{% endblock %}

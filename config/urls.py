@@ -24,6 +24,7 @@ urlpatterns = [
     path("desk/tickets/<int:pk>/", ticket_views.desk_ticket, name="desk_ticket"),
     path("desk/inspections/", inspection_views.desk_inspections, name="desk_inspections"),
     path("desk/inspections/<int:pk>/", inspection_views.desk_inspection, name="desk_inspection"),
+    path("desk/inspections/<int:pk>/act/", inspection_views.inspection_act, name="inspection_act"),
     path("desk/defects/", inspection_views.desk_defects, name="desk_defects"),
     path("desk/defects/new/", inspection_views.create_defect, name="create_defect"),
     path("desk/defects/<int:pk>/", inspection_views.desk_defect, name="desk_defect"),

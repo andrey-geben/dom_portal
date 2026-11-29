@@ -127,6 +127,26 @@ def _save_results(request, inspection: Inspection) -> None:
 
 
 @staff_member_required
+def inspection_act(request, pk):
+    inspection = get_object_or_404(Inspection.objects.select_related("house"), pk=pk)
+    items = list(inspection.items.all())
+    groups = [
+        {"element": Element(element).label, "items": list(chunk)}
+        for element, chunk in groupby(items, key=lambda item: item.element)
+    ]
+    return render(
+        request,
+        "inspections/act.html",
+        {
+            "inspection": inspection,
+            "groups": groups,
+            "defects": inspection.defects.all(),
+            "house": inspection.house,
+        },
+    )
+
+
+@staff_member_required
 def desk_defects(request):
     status_filter = request.GET.get("status", "open")
     severity = request.GET.get("severity", "")
