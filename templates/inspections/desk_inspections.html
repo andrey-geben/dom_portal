@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Осмотры · Дом · Портал{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Осмотры дома</h1>
+  </div>
+  <div class="head-note">Запланировано: <b>{{ planned }}</b> · просрочено: <b class="text-warn">{{ overdue }}</b></div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<form method="get" class="filter-bar">
+  <select class="input" name="status" aria-label="Статус">
+    <option value="">Все осмотры</option>
+    {% for value, label in statuses %}
+      <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-small" type="submit">Показать</button>
+</form>
+
+{% if inspections %}
+<div class="table-card">
+  <table class="meters">
+    <thead>
+      <tr>
+        <th>Дата</th>
+        <th>Вид</th>
+        <th>Статус</th>
+        <th>Проверил</th>
+        <th>Пункты</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inspection in inspections %}
+      <tr>
+        <td>
+          <b>{{ inspection.planned_date|date:"d.m.Y" }}</b>
+          {% if inspection.fact_date %}<div class="muted">факт: {{ inspection.fact_date|date:"d.m.Y" }}</div>{% endif %}
+        </td>
+        <td>
+          {{ inspection.get_kind_display }}
+          {% if inspection.is_overdue %}<div class="overdue">просрочен</div>{% endif %}
+        </td>
+        <td>
+          {% if inspection.status == "done" %}
+            <span class="chip chip-done">{{ inspection.get_status_display }}</span>
+          {% elif inspection.status == "in_progress" %}
+            <span class="chip chip-work">{{ inspection.get_status_display }}</span>
+          {% else %}
+            <span class="chip chip-new">{{ inspection.get_status_display }}</span>
+          {% endif %}
+        </td>
+        <td>{{ inspection.inspector|default:"—" }}</td>
+        <td>
+          {{ inspection.progress.checked }} / {{ inspection.progress.total }}
+          <div class="muted">{{ inspection.progress.percent }}%</div>
+        </td>
+        <td><a class="btn btn-small btn-ghost" href="{% url 'desk_inspection' inspection.pk %}">Открыть</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="empty">
+  <h1>Осмотров нет</h1>
+  <p>Создайте осмотр в админке — чек-лист развернётся автоматически по всем элементам.</p>
+</section>
+{% endif %}
+{% endblock %}

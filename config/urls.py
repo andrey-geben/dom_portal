@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.urls import path
 
 from core import views as core_views
+from inspections import views as inspection_views
 from meters import views as meter_views
 from tickets import views as ticket_views
 
@@ -21,6 +22,8 @@ urlpatterns = [
     path("tickets/new/", ticket_views.create_ticket, name="create_ticket"),
     path("desk/tickets/", ticket_views.desk_tickets, name="desk_tickets"),
     path("desk/tickets/<int:pk>/", ticket_views.desk_ticket, name="desk_ticket"),
+    path("desk/inspections/", inspection_views.desk_inspections, name="desk_inspections"),
+    path("desk/inspections/<int:pk>/", inspection_views.desk_inspection, name="desk_inspection"),
     path("verification/", meter_views.verification, name="verification"),
     path("export/", meter_views.export_page, name="export_page"),
     path("export/readings.xlsx", meter_views.export_readings, name="export_readings"),

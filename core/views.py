@@ -15,6 +15,7 @@ from core.models import House, Person, Premise, RegistrationRequest, normalize_p
 from core.services import RegistrationError, approve_registration, notify_staff, reject_registration
 from meters.models import Meter, Reading
 from meters.services import due_meters, meter_history, summarize_history
+from inspections.models import Inspection
 from tickets.models import Ticket
 from tickets.services import month_stats
 
@@ -77,6 +78,7 @@ def register(request):
 @staff_member_required
 def desk(request):
     pending = RegistrationRequest.objects.filter(status=RegistrationRequest.Status.PENDING).count()
+    open_inspections = Inspection.objects.exclude(status=Inspection.Status.DONE)
     return render(
         request,
         "core/desk.html",
@@ -84,6 +86,8 @@ def desk(request):
             "pending": pending,
             "due": len(due_meters()),
             "stats": month_stats(),
+            "planned_inspections": open_inspections.count(),
+            "overdue_inspections": sum(1 for item in open_inspections if item.is_overdue),
             "house": House.objects.first(),
         },
     )

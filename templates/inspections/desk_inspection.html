@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}{{ inspection.get_kind_display }} · осмотр{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_inspections' %}">← Осмотры</a></div>
+    <h1>{{ inspection.get_kind_display }} · {{ inspection.planned_date|date:"d.m.Y" }}</h1>
+    <div class="sub">
+      Проверено {{ inspection.progress.checked }} из {{ inspection.progress.total }} пунктов
+      ({{ inspection.progress.percent }}%)
+      {% if inspection.inspector %} · {{ inspection.inspector }}{% endif %}
+    </div>
+  </div>
+  <div class="head-note">
+    <span class="chip {% if inspection.status == 'done' %}chip-done{% else %}chip-new{% endif %}">
+      {{ inspection.get_status_display }}
+    </span>
+    {% if inspection.is_overdue %}<div class="overdue">просрочен</div>{% endif %}
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+<form method="post" class="checklist-form">
+  {% csrf_token %}
+
+  {% for group in groups %}
+  <section class="check-group">
+    <div class="check-group-head">
+      <h2>{{ group.element }}</h2>
+      <span class="group-count">{{ group.items|length }}</span>
+    </div>
+
+    <div class="table-card">
+      <table class="meters check-table">
+        <thead>
+          <tr>
+            <th>Пункт</th>
+            <th class="w-result">Результат</th>
+            <th class="w-comment">Комментарий</th>
+            <th class="w-action"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in group.items %}
+          <tr class="{% if item.result == 'defect' %}row-defect{% endif %}">
+            <td>{{ item.question }}</td>
+            <td>
+              <select class="input input-small" name="result_{{ item.id }}">
+                {% for value, label in results %}
+                  <option value="{{ value }}" {% if item.result == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <input class="input input-small input-wide" type="text" name="comment_{{ item.id }}"
+                     maxlength="200" value="{{ item.comment }}" placeholder="Что именно">
+            </td>
+            <td>
+              <button class="link-btn" type="submit" name="defect_item" value="{{ item.id }}"
+                      title="Создать дефект по этому пункту">Дефект</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endfor %}
+
+  <div class="form-actions sticky-actions">
+    <button class="btn" type="submit" name="action" value="save">Сохранить</button>
+    <button class="btn btn-ghost" type="submit" name="action" value="finish">Завершить осмотр</button>
+  </div>
+</form>
+
+{% if defects %}
+<section class="hint-card">
+  <b>Дефекты по этому осмотру:</b>
+  {% for defect in defects %}
+    <div>{{ defect.title }} — {{ defect.get_status_display }}{% if defect.contractor %} · {{ defect.contractor }}{% endif %}</div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

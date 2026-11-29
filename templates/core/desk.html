@@ -33,6 +33,15 @@
     </p>
   </a>
 
+  <a class="card card-link" href="{% url 'desk_inspections' %}">
+    <div class="card-num">{{ planned_inspections }}</div>
+    <h3>Осмотры дома</h3>
+    <p class="muted">
+      Запланированные и идущие. Просрочено: <b>{{ overdue_inspections }}</b>.
+      Чек-листы по элементам и дефекты.
+    </p>
+  </a>
+
   <a class="card card-link" href="{% url 'export_page' %}">
     <div class="card-num">XLSX</div>
     <h3>Выгрузка показаний</h3>
