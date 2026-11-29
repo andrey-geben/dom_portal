@@ -8,7 +8,11 @@
     <div class="eyebrow">ПРАВЛЕНИЕ</div>
     <h1>Панель правления</h1>
   </div>
-  <div class="head-note">Только для сотрудников</div>
+  <div class="head-note">
+    {% if user.is_staff %}Только для сотрудников{% else %}
+      Доступ активиста{% if user.person.role %} · {{ user.person.get_role_display }}{% endif %}
+    {% endif %}
+  </div>
 </section>
 
 <section class="cards cards-4">

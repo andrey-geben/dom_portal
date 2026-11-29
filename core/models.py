@@ -169,6 +169,12 @@ class Premise(models.Model):
 class Person(models.Model):
     """Собственник или наниматель."""
 
+    class Role(models.TextChoices):
+        RESIDENT = "resident", "Собственник"
+        ACTIVIST = "activist", "Старший по подъезду"
+        CHAIRMAN = "chairman", "Председатель правления"
+        UK = "uk", "Сотрудник УК"
+
     full_name = models.CharField("ФИО", max_length=150)
     phone = models.CharField("телефон", max_length=20, blank=True)
     phone_normalized = models.CharField("телефон (нормализованный)", max_length=16, blank=True, db_index=True)
@@ -183,6 +189,19 @@ class Person(models.Model):
         verbose_name="учётная запись",
     )
     is_active = models.BooleanField("активен", default=True)
+    role = models.CharField(
+        "роль",
+        max_length=20,
+        choices=Role.choices,
+        default=Role.RESIDENT,
+        help_text="Старший по подъезду, председатель и сотрудник УК получают доступ к панели правления.",
+    )
+    entrance = models.PositiveSmallIntegerField(
+        "подъезд",
+        null=True,
+        blank=True,
+        help_text="Для старшего по подъезду — какой подъезд он курирует.",
+    )
     created_at = models.DateTimeField("создан", auto_now_add=True)
 
     class Meta:
@@ -192,6 +211,15 @@ class Person(models.Model):
 
     def __str__(self) -> str:
         return self.full_name
+
+    @property
+    def can_use_desk(self) -> bool:
+        """Может ли открыть панель правления (не считая staff)."""
+        return self.is_active and self.role in (
+            self.Role.ACTIVIST,
+            self.Role.CHAIRMAN,
+            self.Role.UK,
+        )
 
     def save(self, *args, **kwargs):
         self.phone_normalized = normalize_phone(self.phone)

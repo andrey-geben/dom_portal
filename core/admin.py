@@ -76,10 +76,20 @@ class PremiseAdmin(admin.ModelAdmin):
 
 @admin.register(Person)
 class PersonAdmin(admin.ModelAdmin):
-    list_display = ("full_name", "phone", "email", "user", "is_active")
+    list_display = ("full_name", "phone", "email", "role", "entrance", "user", "is_active")
     search_fields = ("full_name", "phone", "phone_normalized", "email")
-    list_filter = ("is_active",)
+    list_filter = ("is_active", "role")
     raw_id_fields = ("user",)
+    fieldsets = (
+        ("Житель", {"fields": ("full_name", "phone", "email", "telegram_id")}),
+        ("Доступ", {
+            "fields": ("user", "is_active", "role", "entrance"),
+            "description": (
+                "Роль «Старший по подъезду», «Председатель правления» и «Сотрудник УК» "
+                "открывают доступ к панели правления."
+            ),
+        }),
+    )
 
 
 @admin.register(Ownership)

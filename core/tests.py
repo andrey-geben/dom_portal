@@ -366,3 +366,40 @@ class HouseMapTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(house.data_source, House.Source.OSM)
         self.assertEqual(house.floors, 9)
+
+
+class DeskAccessTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=40)
+
+    def make_user(self, username, role):
+        user = get_user_model().objects.create_user(username=username)
+        person = Person.objects.create(full_name=f"Роль {role}", phone="", user=user, role=role)
+        Ownership.objects.create(premise=self.premise, person=person)
+        return user
+
+    def test_resident_has_no_desk_access(self):
+        user = self.make_user("+79000000051", Person.Role.RESIDENT)
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("desk"))
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_activist_opens_desk(self):
+        user = self.make_user("+79000000052", Person.Role.ACTIVIST)
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("desk"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Доступ активиста")
+
+    def test_uk_employee_opens_desk_tickets(self):
+        user = self.make_user("+79000000053", Person.Role.UK)
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("desk_tickets"))
+
+        self.assertEqual(response.status_code, 200)

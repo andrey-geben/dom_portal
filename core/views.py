@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from core.permissions import desk_required
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseForbidden
@@ -191,7 +192,7 @@ def register(request):
     return render(request, "core/register.html", {"form": form, "house": House.objects.first()})
 
 
-@staff_member_required
+@desk_required
 def desk(request):
     pending = RegistrationRequest.objects.filter(status=RegistrationRequest.Status.PENDING).count()
     open_inspections = Inspection.objects.exclude(status=Inspection.Status.DONE)
@@ -214,7 +215,7 @@ def desk(request):
     )
 
 
-@staff_member_required
+@desk_required
 def registrations(request):
     if request.method == "POST":
         registration = get_object_or_404(RegistrationRequest, pk=request.POST.get("id"))

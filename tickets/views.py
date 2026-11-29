@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from core.permissions import desk_required
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
@@ -85,7 +85,7 @@ def create_ticket(request):
     return render(request, "tickets/create.html", {"form": form, "house": house})
 
 
-@staff_member_required
+@desk_required
 def desk_tickets(request):
     status_filter = request.GET.get("status", "open")
     category = request.GET.get("category", "")
@@ -124,7 +124,7 @@ def desk_tickets(request):
     )
 
 
-@staff_member_required
+@desk_required
 def desk_ticket(request, pk):
     ticket = get_object_or_404(Ticket.objects.select_related("premise", "author"), pk=pk)
 

@@ -1,4 +1,4 @@
-from django.contrib.admin.views.decorators import staff_member_required
+from core.permissions import desk_required
 from django.shortcuts import render
 
 from core.models import House
@@ -6,7 +6,7 @@ from core.models import House
 from .services import build_report, month_bounds
 
 
-@staff_member_required
+@desk_required
 def desk_report(request):
     house = House.objects.first()
     start, end = month_bounds(request.GET.get("month"))

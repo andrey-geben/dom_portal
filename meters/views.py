@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from core.permissions import desk_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from openpyxl import Workbook
@@ -169,7 +170,7 @@ def export_readings(request):
     return response
 
 
-@staff_member_required
+@desk_required
 def desk_meters(request):
     """Проверка приборов, которые завели жители."""
     if request.method == "POST":

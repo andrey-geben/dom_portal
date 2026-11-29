@@ -399,4 +399,12 @@ class Command(BaseCommand):
             created_common += int(was_created)
         self.stdout.write(f"ОДПУ создано: {created_common}")
 
+        chairman = (
+            Person.objects.filter(ownerships__premise__house=house).order_by("id").first()
+        )
+        if chairman and chairman.role == Person.Role.RESIDENT:
+            chairman.role = Person.Role.CHAIRMAN
+            chairman.save(update_fields=["role"])
+            self.stdout.write(f"Председатель правления: {chairman.full_name}")
+
         self.stdout.write(self.style.SUCCESS("Готово."))

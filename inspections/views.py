@@ -2,7 +2,7 @@ from datetime import date
 from itertools import groupby
 
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from core.permissions import desk_required
 from django.shortcuts import get_object_or_404, redirect, render
 
 from core.models import House
@@ -19,7 +19,7 @@ from .services import (
 )
 
 
-@staff_member_required
+@desk_required
 def desk_inspections(request):
     if request.method == "POST" and request.POST.get("action") == "plan":
         house = House.objects.first()
@@ -56,7 +56,7 @@ def desk_inspections(request):
     )
 
 
-@staff_member_required
+@desk_required
 def desk_inspection(request, pk):
     inspection = get_object_or_404(Inspection.objects.select_related("house"), pk=pk)
     build_checklist(inspection)
@@ -126,7 +126,7 @@ def _save_results(request, inspection: Inspection) -> None:
             item.save(update_fields=["result", "comment"])
 
 
-@staff_member_required
+@desk_required
 def inspection_act(request, pk):
     inspection = get_object_or_404(Inspection.objects.select_related("house"), pk=pk)
     items = list(inspection.items.all())
@@ -146,7 +146,7 @@ def inspection_act(request, pk):
     )
 
 
-@staff_member_required
+@desk_required
 def desk_defects(request):
     status_filter = request.GET.get("status", "open")
     severity = request.GET.get("severity", "")
@@ -185,7 +185,7 @@ def desk_defects(request):
     )
 
 
-@staff_member_required
+@desk_required
 def desk_defect(request, pk):
     defect = get_object_or_404(Defect.objects.select_related("inspection"), pk=pk)
 
@@ -211,7 +211,7 @@ def desk_defect(request, pk):
     )
 
 
-@staff_member_required
+@desk_required
 def create_defect(request):
     house = House.objects.first()
     form = DefectForm(request.POST or None)
