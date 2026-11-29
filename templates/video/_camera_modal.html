@@ -1,0 +1,137 @@
+<div class="modal" id="camera-modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="camera-modal-title">
+    <div class="modal-head">
+      <b id="camera-modal-title">Видеопоток</b>
+      <button class="modal-close" type="button" data-close aria-label="Закрыть">×</button>
+    </div>
+    <div class="modal-body">
+      <video id="camera-video" autoplay playsinline muted></video>
+      <div class="camera-status" id="camera-status">Подключение…</div>
+    </div>
+    <div class="modal-foot">
+      <span class="muted">Поток идёт напрямую из MediaMTX по WebRTC — трафик не проходит через портал.</span>
+      <a id="camera-external" href="#" target="_blank" rel="noopener">Открыть в новой вкладке ↗</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const modal = document.getElementById("camera-modal");
+    if (!modal) return;
+
+    const video = document.getElementById("camera-video");
+    const statusEl = document.getElementById("camera-status");
+    const title = document.getElementById("camera-modal-title");
+    const external = document.getElementById("camera-external");
+
+    let peer = null;
+    let sessionUrl = null;
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.hidden = !text;
+      statusEl.classList.toggle("error", Boolean(isError));
+    }
+
+    function waitForIce(connection) {
+      return new Promise(function (resolve) {
+        if (connection.iceGatheringState === "complete") return resolve();
+        const timer = setTimeout(resolve, 2000);
+        connection.addEventListener("icegatheringstatechange", function () {
+          if (connection.iceGatheringState === "complete") {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+      });
+    }
+
+    async function start(url) {
+      const parsed = new URL(url);
+      const auth = parsed.username
+        ? "Basic " + btoa(decodeURIComponent(parsed.username) + ":" + decodeURIComponent(parsed.password))
+        : null;
+      const whepUrl = parsed.origin + parsed.pathname.replace(/\/$/, "") + "/whep";
+
+      peer = new RTCPeerConnection({ iceServers: [] });
+      peer.addTransceiver("video", { direction: "recvonly" });
+      peer.addTransceiver("audio", { direction: "recvonly" });
+
+      peer.ontrack = function (event) {
+        if (!video.srcObject) {
+          video.srcObject = event.streams[0];
+          video.play().catch(function () {});
+          setStatus("", false);
+        }
+      };
+
+      peer.onconnectionstatechange = function () {
+        if (peer.connectionState === "failed") setStatus("Соединение с камерой потеряно.", true);
+      };
+
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await waitForIce(peer);
+
+      const headers = { "Content-Type": "application/sdp" };
+      if (auth) headers.Authorization = auth;
+
+      const response = await fetch(whepUrl, {
+        method: "POST",
+        headers: headers,
+        body: peer.localDescription.sdp,
+      });
+
+      if (!response.ok) {
+        throw new Error("камера ответила " + response.status);
+      }
+
+      sessionUrl = response.headers.get("Location");
+      await peer.setRemoteDescription({ type: "answer", sdp: await response.text() });
+    }
+
+    async function open(url, name) {
+      title.textContent = name || "Видеопоток";
+      external.href = url;
+      modal.hidden = false;
+      document.body.classList.add("modal-open");
+      setStatus("Подключение…", false);
+      try {
+        await start(url);
+      } catch (error) {
+        setStatus("Не удалось открыть поток: " + error.message, true);
+      }
+    }
+
+    function stop() {
+      if (sessionUrl) {
+        fetch(sessionUrl, { method: "DELETE" }).catch(function () {});
+        sessionUrl = null;
+      }
+      if (peer) {
+        peer.close();
+        peer = null;
+      }
+      video.srcObject = null;
+      modal.hidden = true;
+      document.body.classList.remove("modal-open");
+    }
+
+    document.querySelectorAll("[data-camera-url]").forEach(function (button) {
+      button.addEventListener("click", function (event) {
+        event.preventDefault();
+        open(button.dataset.cameraUrl, button.dataset.cameraName);
+      });
+    });
+
+    modal.addEventListener("click", function (event) {
+      if (event.target.hasAttribute("data-close")) stop();
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !modal.hidden) stop();
+    });
+  })();
+</script>

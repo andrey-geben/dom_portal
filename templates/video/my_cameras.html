@@ -48,7 +48,9 @@
         </td>
         <td>
           {% if row.stream.webrtc_url %}
-            <a class="btn btn-small btn-ghost" href="{{ row.stream.webrtc_url }}" target="_blank" rel="noopener">Смотреть</a>
+            <button class="btn btn-small btn-ghost" type="button"
+                    data-camera-url="{{ row.stream.webrtc_url }}"
+                    data-camera-name="{{ row.camera.name }}">Смотреть</button>
           {% endif %}
           {% if security_ready %}
             <a class="btn btn-small btn-ghost" href="{{ security_url }}/" target="_blank" rel="noopener">Журнал и архив</a>
@@ -71,4 +73,6 @@
   приватность соседей. Оперативный журнал и архив записей открываются в VHS-Security, если модуль
   подключён; без него портал работает без раздела видео.
 </section>
+
+{% include "video/_camera_modal.html" %}
 {% endblock %}

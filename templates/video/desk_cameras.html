@@ -69,7 +69,9 @@
         </td>
         <td>
           {% if row.stream.webrtc_url %}
-            <a class="btn btn-small btn-ghost" href="{{ row.stream.webrtc_url }}" target="_blank" rel="noopener">Смотреть</a>
+            <button class="btn btn-small btn-ghost" type="button"
+                    data-camera-url="{{ row.stream.webrtc_url }}"
+                    data-camera-name="{{ row.camera.name }}">Смотреть</button>
           {% endif %}
         </td>
       </tr>
@@ -92,6 +94,8 @@
   {% endfor %}
 </section>
 {% endif %}
+
+{% include "video/_camera_modal.html" %}
 
 <section class="hint-card">
   <b>Как это связано.</b> VHS-Streamer отдаёт потоки по ключу интеграции, VHS-Security показывает карту
