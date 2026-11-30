@@ -524,9 +524,12 @@ body {
   color: var(--text);
   background-color: #f2e9d8;
   background-image:
+    linear-gradient(rgba(242, 233, 216, .62), rgba(242, 233, 216, .62)),
     radial-gradient(circle at 15% 10%, rgba(165, 28, 28, .05), transparent 55%),
-    radial-gradient(circle at 85% 80%, rgba(28, 23, 19, .04), transparent 50%),
-    repeating-linear-gradient(0deg, rgba(28, 23, 19, .018) 0 1px, transparent 1px 3px);
+    url("../img/bg-engineering.svg");
+  background-size: auto, auto, cover;
+  background-position: center center;
+  background-repeat: no-repeat;
   background-attachment: fixed;
 }
 

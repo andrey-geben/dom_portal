@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <style>
+      .grid { stroke: #1c1713; stroke-opacity: .05; stroke-width: 1; }
+      .grid-major { stroke: #1c1713; stroke-opacity: .08; stroke-width: 1; }
+      .pipe { fill: none; stroke: #1c1713; stroke-opacity: .20; stroke-width: 3; }
+      .pipe-thin { fill: none; stroke: #1c1713; stroke-opacity: .16; stroke-width: 1.6; }
+      .accent { fill: none; stroke: #8f1d1d; stroke-opacity: .18; stroke-width: 2.2; }
+      .dim { stroke: #1c1713; stroke-opacity: .22; stroke-width: 1; }
+      .dim-fill { fill: #1c1713; fill-opacity: .22; }
+      .label { fill: #1c1713; fill-opacity: .30; font-family: "PT Sans", Arial, sans-serif; font-size: 15px; letter-spacing: .08em; }
+      .label-sm { fill: #1c1713; fill-opacity: .22; font-family: "PT Sans", Arial, sans-serif; font-size: 11px; letter-spacing: .06em; }
+      .stamp { fill: none; stroke: #1c1713; stroke-opacity: .22; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect width="1920" height="1080" fill="none"/>
+
+  <!-- Сетка -->
+  <g>
+    <path class="grid" d="M0 40H1920M0 80H1920M0 120H1920M0 160H1920M0 200H1920M0 240H1920M0 280H1920M0 320H1920M0 360H1920M0 400H1920M0 440H1920M0 480H1920M0 520H1920M0 560H1920M0 600H1920M0 640H1920M0 680H1920M0 720H1920M0 760H1920M0 800H1920M0 840H1920M0 880H1920M0 920H1920M0 960H1920M0 1000H1920M0 1040H1920"/>
+    <path class="grid" d="M40 0V1080M80 0V1080M120 0V1080M160 0V1080M200 0V1080M240 0V1080M280 0V1080M320 0V1080M360 0V1080M400 0V1080M440 0V1080M480 0V1080M520 0V1080M560 0V1080M600 0V1080M640 0V1080M680 0V1080M720 0V1080M760 0V1080M800 0V1080M840 0V1080M880 0V1080M920 0V1080M960 0V1080M1000 0V1080M1040 0V1080M1080 0V1080M1120 0V1080M1160 0V1080M1200 0V1080M1240 0V1080M1280 0V1080M1320 0V1080M1360 0V1080M1400 0V1080M1440 0V1080M1480 0V1080M1520 0V1080M1560 0V1080M1600 0V1080M1640 0V1080M1680 0V1080M1720 0V1080M1760 0V1080M1800 0V1080M1840 0V1080M1880 0V1080"/>
+    <path class="grid-major" d="M0 200H1920M0 600H1920M0 1000H1920M400 0V1080M960 0V1080M1520 0V1080"/>
+  </g>
+
+  <!-- Магистрали и стояки -->
+  <g>
+    <path class="pipe" d="M120 300H1180Q1200 300 1200 320V520H1700"/>
+    <path class="pipe" d="M120 320H1160Q1180 320 1180 340V540H1700" opacity=".6"/>
+    <path class="pipe" d="M300 300V760H900"/>
+    <path class="pipe" d="M700 300V640H1180"/>
+    <path class="pipe" d="M1050 640V900H1600"/>
+    <path class="pipe-thin" d="M300 760V980"/>
+    <path class="pipe-thin" d="M900 760V980"/>
+    <path class="pipe-thin" d="M1600 900V1000"/>
+    <path class="accent" d="M120 820H760Q780 820 780 800V700"/>
+    <path class="accent" d="M1300 520H1600V900"/>
+  </g>
+
+  <!-- Насос -->
+  <g>
+    <circle cx="300" cy="520" r="42" class="pipe"/>
+    <circle cx="300" cy="520" r="26" class="pipe-thin"/>
+    <path class="pipe-thin" d="M274 520L326 494V546Z"/>
+  </g>
+
+  <!-- Задвижки на магистрали -->
+  <g class="pipe">
+    <path d="M520 288L540 312L520 336L500 312Z"/>
+    <path d="M760 288L780 312L760 336L740 312Z"/>
+    <path d="M1000 288L1020 312L1000 336L980 312Z"/>
+  </g>
+
+  <!-- Расширительный бак -->
+  <g>
+    <ellipse cx="1380" cy="210" rx="46" ry="70" class="pipe"/>
+    <path class="pipe-thin" d="M1380 280V320H1200"/>
+    <path class="pipe-thin" d="M1340 160H1420"/>
+  </g>
+
+  <!-- Контрольные точки -->
+  <g class="accent">
+    <circle cx="700" cy="640" r="9"/>
+    <circle cx="1050" cy="640" r="9"/>
+    <circle cx="1600" cy="760" r="9"/>
+    <circle cx="420" cy="820" r="9"/>
+  </g>
+
+  <!-- Размерные линии -->
+  <g>
+    <path class="dim" d="M120 1040H960"/>
+    <path class="dim" d="M120 1028V1052M960 1028V1052"/>
+    <path class="dim-fill" d="M120 1034L136 1040L120 1046ZM960 1034L944 1040L960 1046Z"/>
+    <text class="label-sm" x="492" y="1028">12 400</text>
+
+    <path class="dim" d="M1180 200V560"/>
+    <path class="dim" d="M1168 200H1192M1168 560H1192"/>
+    <text class="label-sm" x="1100" y="384">3 600</text>
+  </g>
+
+  <!-- Подписи систем -->
+  <text class="label" x="130" y="284">В1 · ХВС</text>
+  <text class="label" x="820" y="284">Т1 · ОТОПЛЕНИЕ</text>
+  <text class="label" x="1230" y="560">Т2 · ОБРАТКА</text>
+  <text class="label" x="400" y="800">К1 · КАНАЛИЗАЦИЯ</text>
+  <text class="label" x="1620" y="930">Ду 50</text>
+  <text class="label-sm" x="260" y="500">НАСОС</text>
+  <text class="label-sm" x="1330" y="140">БАК</text>
+  <text class="label-sm" x="1180" y="700">УЗЕЛ УЧЁТА</text>
+
+  <!-- Штамп -->
+  <g>
+    <rect class="stamp" x="1400" y="560" width="440" height="150"/>
+    <path class="stamp" d="M1400 610H1840M1400 660H1840M1700 610V710"/>
+    <text class="label-sm" x="1420" y="590">ДОМ-ПОРТАЛ · СХЕМА ИНЖЕНЕРНЫХ СИСТЕМ</text>
+    <text class="label-sm" x="1420" y="640">ДОМ: ул. САДОВАЯ, 52</text>
+    <text class="label-sm" x="1420" y="690">ЛИСТ 1 · М 1:100</text>
+    <text class="label-sm" x="1720" y="640">ТСЖ</text>
+    <text class="label-sm" x="1720" y="690">2026</text>
+  </g>
+
+  <!-- Мелкие технические пометки -->
+  <g class="label-sm" opacity=".8">
+    <text x="600" y="380">Ø57×3,5</text>
+    <text x="880" y="480">Ду 25</text>
+    <text x="1500" y="820">Ду 100</text>
+    <text x="180" y="940">УЗЕЛ 1</text>
+    <text x="1140" y="980">УЗЕЛ 2</text>
+  </g>
+</svg>
