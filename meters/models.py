@@ -209,6 +209,12 @@ class Reading(models.Model):
         "тариф", max_length=4, choices=Tariff.choices, blank=True, default=""
     )
     value = models.DecimalField("показание", max_digits=12, decimal_places=3)
+    photo = models.ImageField(
+        "фото счётчика",
+        upload_to="readings/%Y/%m/",
+        blank=True,
+        help_text="Снимок табло, сделанный жителем при подаче показания.",
+    )
     source = models.CharField("источник", max_length=20, choices=Source.choices, default=Source.ADMIN)
     status = models.CharField("статус", max_length=20, choices=Status.choices, default=Status.DRAFT)
     taken_at = models.DateTimeField("передано", auto_now_add=True)

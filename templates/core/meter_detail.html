@@ -67,8 +67,10 @@
       <tr>
         <th>Период</th>
         <th>Показание</th>
+        <th>Тариф</th>
         <th>Расход</th>
         <th>Источник</th>
+        <th>Фото табло</th>
         <th></th>
       </tr>
     </thead>
@@ -77,6 +79,7 @@
       <tr>
         <td>{{ row.reading.period|date:"m.Y" }}</td>
         <td>{{ row.reading.value|floatformat:"-3" }}</td>
+        <td>{% if row.reading.tariff %}{{ row.reading.get_tariff_display }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td>
           {% if row.delta is not None %}
             {{ row.delta|floatformat:"-3" }}
@@ -86,11 +89,21 @@
         </td>
         <td><span class="muted">{{ row.reading.get_source_display }}</span></td>
         <td>
+          {% if row.reading.photo %}
+            <a href="{{ row.reading.photo.url }}" target="_blank" rel="noopener">
+              <img class="reading-thumb" src="{{ row.reading.photo.url }}"
+                   alt="Фото табло за {{ row.reading.period|date:'m.Y' }}">
+            </a>
+          {% else %}
+            <span class="muted">—</span>
+          {% endif %}
+        </td>
+        <td>
           {% if row.anomaly %}<span class="chip chip-warn">аномалия</span>{% endif %}
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="5" class="muted">Показаний пока нет</td></tr>
+      <tr><td colspan="7" class="muted">Показаний пока нет</td></tr>
       {% endfor %}
     </tbody>
   </table>

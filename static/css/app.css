@@ -989,3 +989,38 @@ body {
 .processed-wrap { border-top: 1px dashed #d8c9ab; padding-top: 10px; }
 .processed-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #6b6157; margin-bottom: 6px; }
 .processed-preview { display: block; width: 100%; border: 1px solid var(--ink); background: #000; image-rendering: pixelated; }
+
+/* Барабаны цифр */
+.dials { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.dial { display: flex; flex-direction: column; align-items: stretch; }
+.dial-btn {
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--ink);
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.dial-btn:hover { background: var(--accent); border-color: var(--accent); }
+.dial-digit {
+  font-family: "Oswald", "Arial Narrow", sans-serif;
+  font-size: 30px;
+  line-height: 1;
+  text-align: center;
+  padding: 6px 0;
+  min-width: 34px;
+  background: #fffdf7;
+  border-left: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+}
+.dial-input { max-width: 220px; font-size: 13px; }
+
+/* Миниатюры фото табло в архиве */
+.reading-thumb {
+  width: 88px;
+  height: 50px;
+  object-fit: cover;
+  border: 1px solid var(--ink);
+  display: block;
+}

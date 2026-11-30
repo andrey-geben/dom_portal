@@ -96,8 +96,10 @@
       {% endif %}
       <div class="form-row">
         <label class="field-label" for="value">Показание за {{ period|date:"m.Y" }}</label>
-        <input class="input" id="value" name="value" inputmode="decimal"
-               placeholder="{% if last %}{{ last.value|floatformat:'-3' }}{% else %}0{% endif %}">
+        <div class="dials" id="dials" aria-label="Цифры показания"></div>
+        <input class="input dial-input" id="value" name="value" inputmode="numeric"
+               placeholder="{% if last %}{{ last.value|floatformat:'0' }}{% else %}0{% endif %}">
+        <input type="hidden" name="photo_data" id="photoData">
       </div>
       <button class="btn btn-wide" type="submit">Отправить показание</button>
     </form>
@@ -319,7 +321,7 @@
       return threshold;
     }
 
-    function buildCroppedCanvas() {
+    function buildCroppedCanvas(binarize) {
       const scaleX = preview.naturalWidth / stage.clientWidth;
       const scaleY = preview.naturalHeight / stage.clientHeight;
 
@@ -341,6 +343,8 @@
       );
 
       const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+      if (binarize === false) return;
+
       const pixels = imageData.data;
       const bright = Number(brightnessInput.value);
       const contrast = Number(contrastInput.value) / 100;
@@ -366,10 +370,88 @@
 
     function refreshPreview() {
       if (stage.hidden) return;
-      buildCroppedCanvas();
+      buildCroppedCanvas(true);
       processed.src = canvas.toDataURL("image/png");
       processed.hidden = false;
     }
+
+    /* ---- Барабаны цифр, как на кодовом замке ---- */
+    const dialsBox = document.getElementById("dials");
+    const photoData = document.getElementById("photoData");
+    const valueForm = dialsBox.closest("form");
+    let digits = [];
+
+    function setDigits(text) {
+      digits = String(text || "").replace(/\D/g, "").slice(0, 9).split("");
+      if (!digits.length) digits = ["0"];
+      renderDials();
+    }
+
+    function syncValue() {
+      const text = digits.join("");
+      valueInput.value = text;
+    }
+
+    function renderDials() {
+      dialsBox.innerHTML = "";
+      digits.forEach(function (digit, index) {
+        const column = document.createElement("div");
+        column.className = "dial";
+
+        const up = document.createElement("button");
+        up.type = "button";
+        up.className = "dial-btn";
+        up.textContent = "▲";
+        up.setAttribute("aria-label", "Увеличить цифру " + (index + 1));
+        up.addEventListener("click", function () {
+          digits[index] = String((Number(digits[index]) + 1) % 10);
+          renderDials();
+        });
+
+        const cell = document.createElement("div");
+        cell.className = "dial-digit";
+        cell.textContent = digit;
+
+        const down = document.createElement("button");
+        down.type = "button";
+        down.className = "dial-btn";
+        down.textContent = "▼";
+        down.setAttribute("aria-label", "Уменьшить цифру " + (index + 1));
+        down.addEventListener("click", function () {
+          digits[index] = String((Number(digits[index]) + 9) % 10);
+          renderDials();
+        });
+
+        column.appendChild(up);
+        column.appendChild(cell);
+        column.appendChild(down);
+        dialsBox.appendChild(column);
+      });
+      syncValue();
+    }
+
+    valueInput.addEventListener("input", function () {
+      const clean = valueInput.value.replace(/\D/g, "").slice(0, 9);
+      if (clean !== valueInput.value) valueInput.value = clean;
+      digits = clean.split("");
+      if (!digits.length) digits = ["0"];
+      renderDials();
+    });
+
+    const initialValue = "{% if last %}{{ last.value|floatformat:'0' }}{% endif %}";
+    if (initialValue) {
+      setDigits(initialValue);
+    } else {
+      setDigits("00000");
+      valueInput.value = "";
+    }
+
+    valueForm.addEventListener("submit", function () {
+      if (!stage.hidden) {
+        buildCroppedCanvas(false);
+        photoData.value = canvas.toDataURL("image/jpeg", 0.85);
+      }
+    });
 
     function collectCandidates(data) {
       const previousMap = JSON.parse(document.getElementById("prev-data").textContent);
@@ -422,7 +504,7 @@
         chip.className = "chip-candidate";
         chip.textContent = item.text;
         chip.addEventListener("click", function () {
-          valueInput.value = item.text;
+          setDigits(item.text);
           setStatus("Выбрано показание: " + item.text, false);
         });
         container.appendChild(chip);
@@ -463,10 +545,10 @@
 
         const candidates = collectCandidates(result.data);
         if (candidates.length) {
-          valueInput.value = candidates[0].text;
+          setDigits(candidates[0].text);
           showCandidates(candidates);
           setStatus(
-            "Распознано: " + candidates[0].text + ". Если не совпадает — выберите другое число.",
+            "Распознано: " + candidates[0].text + ". Крутите барабаны, если цифра не та.",
             false
           );
         } else {

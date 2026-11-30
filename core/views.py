@@ -1,4 +1,6 @@
 from datetime import date
+import base64
+import binascii
 import json
 from decimal import Decimal, InvalidOperation
 
@@ -8,6 +10,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from core.permissions import desk_required
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.core.files.base import ContentFile
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -418,6 +421,23 @@ def meter_detail(request, pk):
     )
 
 
+def _decode_photo(data: str):
+    """Снимок табло из data-URL: сохраняем только то, что было в рамке."""
+    if not data or not data.startswith("data:image/"):
+        return None
+    try:
+        _, payload = data.split(",", 1)
+        raw = base64.b64decode(payload)
+    except (ValueError, binascii.Error):
+        return None
+
+    if len(raw) < 200 or len(raw) > 800_000:
+        return None
+
+    name = f"reading_{timezone.now():%Y%m%d_%H%M%S}.jpg"
+    return ContentFile(raw, name=name)
+
+
 @login_required
 @require_POST
 def submit_reading(request):
@@ -462,6 +482,8 @@ def submit_reading(request):
             messages.error(request, f"Расход {delta} слишком большой — проверьте цифры или обратитесь в правление.")
             return redirect("my_meters")
 
+    photo_file = _decode_photo(request.POST.get("photo_data", ""))
+
     Reading.objects.update_or_create(
         meter=meter,
         period=period,
@@ -470,6 +492,7 @@ def submit_reading(request):
             "value": value,
             "source": Reading.Source.RESIDENT,
             "status": Reading.Status.CONFIRMED,
+            "photo": photo_file or "",
         },
     )
     tariff_label = f" ({Reading.Tariff(tariff).label})" if tariff else ""

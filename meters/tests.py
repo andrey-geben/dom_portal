@@ -2,6 +2,7 @@ from datetime import date
 from io import BytesIO
 from pathlib import Path
 import shutil
+import tempfile
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -499,3 +500,69 @@ class TwoTariffTests(TestCase):
         self.assertContains(response, "Т1/Т2")
         self.assertContains(response, 'name="tariff" value="t1"')
         self.assertContains(response, 'name="tariff" value="t2"')
+
+
+class ReadingPhotoTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="88", area=40)
+        self.user = get_user_model().objects.create_user(username="+79000000071")
+        self.person = Person.objects.create(full_name="Фотов Ф. Ф.", phone="+7 900 000-00-71", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+        self.meter = Meter.objects.create(
+            premise=self.premise, kind=Meter.Kind.COLD_WATER, serial="HVS-PHOTO-1", mpi_months=72
+        )
+        self.media = tempfile.mkdtemp()
+        self.override = override_settings(MEDIA_ROOT=self.media)
+        self.override.enable()
+
+    def tearDown(self):
+        self.override.disable()
+        shutil.rmtree(self.media, ignore_errors=True)
+
+    def payload(self):
+        import base64
+
+        raw = b"\xff\xd8\xff\xe0" + b"0" * 400
+        return "data:image/jpeg;base64," + base64.b64encode(raw).decode()
+
+    def test_photo_from_frame_is_saved(self):
+        self.client.force_login(self.user)
+
+        self.client.post(
+            reverse("submit_reading"),
+            {"meter": self.meter.pk, "value": "123", "photo_data": self.payload()},
+        )
+
+        reading = self.meter.readings.get()
+        self.assertTrue(reading.photo)
+        self.assertTrue(Path(reading.photo.path).exists())
+
+    def test_reading_without_photo_works(self):
+        self.client.force_login(self.user)
+
+        self.client.post(reverse("submit_reading"), {"meter": self.meter.pk, "value": "5"})
+
+        reading = self.meter.readings.get()
+        self.assertFalse(reading.photo)
+
+    def test_meter_page_shows_photo_thumb(self):
+        self.client.force_login(self.user)
+        self.client.post(
+            reverse("submit_reading"),
+            {"meter": self.meter.pk, "value": "123", "photo_data": self.payload()},
+        )
+
+        response = self.client.get(reverse("meter_detail", args=[self.meter.pk]))
+
+        self.assertContains(response, "reading-thumb")
+
+    def test_scan_page_has_dials(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("scan_meter", args=[self.meter.pk]))
+
+        self.assertContains(response, 'id="dials"')
+        self.assertContains(response, "dial-btn")
+        self.assertContains(response, 'name="photo_data"')
+
