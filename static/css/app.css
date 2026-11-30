@@ -804,7 +804,14 @@ h1, h2, h3, h4,
   .company-plate { transform: none; }
 
   .table-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .table-card table { min-width: 620px; }
+  .table-card table { min-width: 520px; font-size: 12px; }
+  .table-card table th, .table-card table td { padding: 8px 8px; }
+
+  .head-note { width: 100%; box-sizing: border-box; }
+  .head-actions-inline { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .head-actions-inline .btn { margin: 0; }
+  .head-note form { width: 100%; }
+  .head-note .btn, .head-note button { width: 100%; white-space: normal; height: auto; line-height: 1.25; }
 
   .form-grid { grid-template-columns: 1fr; }
   .auth { width: 100%; padding: 22px 18px; }
