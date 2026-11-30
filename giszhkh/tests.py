@@ -1,4 +1,5 @@
-﻿from datetime import date
+﻿from unittest.mock import patch
+from datetime import date
 from unittest.mock import Mock, patch
 
 from django.test import TestCase
@@ -280,3 +281,49 @@ class OutboxTests(TestCase):
         call_command("gis_flush", "--retry-errors", verbosity=0)
         message.refresh_from_db()
         self.assertEqual(message.status, GisMessage.Status.SENT)
+
+
+class IntegrationLogTests(TestCase):
+    def setUp(self):
+        from core.models import House
+        from giszhkh.models import GisMessage, GisSettings
+
+        House.objects.create(address="ул. Садовая, 52")
+        settings = GisSettings.get()
+        settings.is_enabled = True
+        settings.mock_mode = False
+        settings.endpoint_url = "https://gis.example.ru/send"
+        settings.save()
+        self.message = GisMessage.objects.create(
+            kind=GisMessage.Kind.READING, object_id=1, payload="<MeterReading/>"
+        )
+
+    @patch("requests.post")
+    def test_successful_exchange_logged(self, mocked_post):
+        from unittest.mock import Mock
+
+        from giszhkh.models import GisExchangeLog
+        from giszhkh.outbox import send_now
+
+        mocked_post.return_value = Mock(ok=True, status_code=200, text="<ok/>")
+        self.assertTrue(send_now(self.message))
+
+        record = GisExchangeLog.objects.get()
+        self.assertTrue(record.ok)
+        self.assertEqual(record.response_status, 200)
+        self.assertIn("MeterReading", record.request_body)
+        self.assertIn("<ok/>", record.response_body)
+
+    @patch("requests.post")
+    def test_failed_exchange_logged(self, mocked_post):
+        from unittest.mock import Mock
+
+        from giszhkh.models import GisExchangeLog
+        from giszhkh.outbox import send_now
+
+        mocked_post.return_value = Mock(ok=False, status_code=500, text="<error/>")
+        self.assertFalse(send_now(self.message))
+
+        record = GisExchangeLog.objects.get()
+        self.assertFalse(record.ok)
+        self.assertEqual(record.response_status, 500)

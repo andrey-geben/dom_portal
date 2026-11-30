@@ -137,3 +137,29 @@ class GisMessage(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} #{self.object_id} · {self.get_status_display()}"
+
+
+class GisExchangeLog(models.Model):
+    """Журнал обмена с ГИС ЖКХ: запрос, ответ, время, ошибка."""
+
+    created_at = models.DateTimeField("время", auto_now_add=True, db_index=True)
+    message = models.ForeignKey(
+        GisMessage, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="exchanges", verbose_name="сообщение",
+    )
+    endpoint = models.CharField("адрес шлюза", max_length=300, blank=True)
+    request_body = models.TextField("запрос", blank=True)
+    response_status = models.PositiveSmallIntegerField("код ответа", null=True, blank=True)
+    response_body = models.TextField("ответ", blank=True)
+    error = models.CharField("ошибка", max_length=300, blank=True)
+    duration_ms = models.PositiveIntegerField("длительность, мс", default=0)
+    ok = models.BooleanField("успешно", default=False)
+
+    class Meta:
+        verbose_name = "обмен с ГИС ЖКХ"
+        verbose_name_plural = "журнал интеграции ГИС ЖКХ"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["-created_at", "ok"])]
+
+    def __str__(self) -> str:
+        return f"{self.created_at:%d.%m.%Y %H:%M} · {'OK' if self.ok else 'ошибка'}"

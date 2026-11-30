@@ -1,6 +1,6 @@
 ﻿from django.contrib import admin
 
-from .models import GisMessage, GisSettings
+from .models import GisExchangeLog, GisMessage, GisSettings
 from .sync import sync_houses
 
 
@@ -66,4 +66,21 @@ class GisMessageAdmin(admin.ModelAdmin):
     readonly_fields = ("kind", "object_id", "payload", "attempts", "last_error", "created_at", "sent_at")
 
     def has_add_permission(self, request):
+        return False
+
+
+@admin.register(GisExchangeLog)
+class GisExchangeLogAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "endpoint", "response_status", "ok", "duration_ms", "error")
+    list_filter = ("ok", "response_status")
+    search_fields = ("endpoint", "error", "request_body", "response_body")
+    readonly_fields = (
+        "created_at", "message", "endpoint", "request_body", "response_status",
+        "response_body", "error", "duration_ms", "ok",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False

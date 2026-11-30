@@ -1,4 +1,4 @@
-"""Очередь и формирование сообщений в ГИС ЖКХ (Приказ № 856/пр)."""
+﻿"""Очередь и формирование сообщений в ГИС ЖКХ (Приказ № 856/пр)."""
 from __future__ import annotations
 
 from xml.etree import ElementTree as ET
@@ -124,15 +124,21 @@ def send_now(message) -> bool:
         message.save()
         return True
 
+    record = None
+    started = 0.0
     try:
         import requests
 
+        from .integration_log import finish_exchange, log_exchange
+
+        record, started = log_exchange(settings_obj.endpoint_url, message.payload, message=message)
         response = requests.post(
             settings_obj.endpoint_url,
             data=message.payload.encode("utf-8"),
             headers={"Content-Type": "application/xml", "SOAPAction": settings_obj.soap_action},
-            timeout=settings_obj.timeout,
+            timeout=getattr(settings_obj, "timeout_seconds", 30),
         )
+        finish_exchange(record, started, status=response.status_code, body=response.text)
         if response.ok:
             message.status = GisMessage.Status.SENT
             message.sent_at = timezone.now()
@@ -142,6 +148,11 @@ def send_now(message) -> bool:
         message.status = GisMessage.Status.ERROR
         message.last_error = f"HTTP {response.status_code}"[:300]
     except Exception as exc:  # noqa: BLE001
+        if record is not None:
+            try:
+                finish_exchange(record, started, error=str(exc))
+            except Exception:
+                pass
         message.status = GisMessage.Status.ERROR
         message.last_error = str(exc)[:300]
 

@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from giszhkh.models import GisMessage, GisSettings
+from giszhkh.outbox import send_now
 
 
 class Command(BaseCommand):
@@ -22,15 +23,16 @@ class Command(BaseCommand):
 
         query = GisMessage.objects.filter(status=GisMessage.Status.PENDING)
         if options["retry_errors"]:
-            query = GisMessage.objects.filter(status__in=[GisMessage.Status.PENDING, GisMessage.Status.ERROR])
+            query = GisMessage.objects.filter(
+                status__in=[GisMessage.Status.PENDING, GisMessage.Status.ERROR]
+            )
 
         sent = 0
         failed = 0
 
         for message in query.order_by("created_at")[: options["limit"]]:
-            message.attempts += 1
-
             if settings_obj.mock_mode:
+                message.attempts += 1
                 message.status = GisMessage.Status.SENT
                 message.sent_at = timezone.now()
                 message.last_error = ""
@@ -38,29 +40,9 @@ class Command(BaseCommand):
                 sent += 1
                 continue
 
-            try:
-                import requests
-
-                response = requests.post(
-                    settings_obj.endpoint_url,
-                    data=message.payload.encode("utf-8"),
-                    headers={"Content-Type": "application/xml", "SOAPAction": settings_obj.soap_action},
-                    timeout=settings_obj.timeout,
-                )
-                if response.ok:
-                    message.status = GisMessage.Status.SENT
-                    message.sent_at = timezone.now()
-                    message.last_error = ""
-                    sent += 1
-                else:
-                    message.status = GisMessage.Status.ERROR
-                    message.last_error = f"HTTP {response.status_code}"[:300]
-                    failed += 1
-            except Exception as exc:  # noqa: BLE001
-                message.status = GisMessage.Status.ERROR
-                message.last_error = str(exc)[:300]
+            if send_now(message):
+                sent += 1
+            else:
                 failed += 1
-
-            message.save()
 
         self.stdout.write(self.style.SUCCESS(f"Отправлено: {sent}, ошибок: {failed}"))
