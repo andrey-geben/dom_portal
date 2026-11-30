@@ -22,12 +22,17 @@
 
 <div class="scan-layout">
   <section class="scan-photo">
-    <label class="scan-drop" for="photo" id="drop">
+    <div class="scan-source">
+      <label class="btn" for="photo-camera">Снять прибор</label>
+      <label class="btn btn-ghost" for="photo-upload">Загрузить фото прибора</label>
+      <input type="file" id="photo-camera" accept="image/*" capture="environment" hidden>
+      <input type="file" id="photo-upload" accept="image/*" hidden>
+    </div>
+    <div class="scan-placeholder" id="drop">
       <span class="scan-drop-icon">📷</span>
-      <b>Снять счётчик</b>
-      <span class="muted">Камера или фото из галереи</span>
-      <input type="file" id="photo" name="photo" accept="image/*" capture="environment">
-    </label>
+      <b>Фото прибора</b>
+      <span class="muted">Снимите счётчик камерой или загрузите готовое фото</span>
+    </div>
     <img id="preview" class="scan-preview" alt="Фото счётчика" hidden>
     <canvas id="work" hidden></canvas>
   </section>
@@ -59,20 +64,23 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
   (function () {
-    const input = document.getElementById("photo");
+    const cameraInput = document.getElementById("photo-camera");
+    const uploadInput = document.getElementById("photo-upload");
     const preview = document.getElementById("preview");
     const canvas = document.getElementById("work");
     const button = document.getElementById("recognize");
     const status = document.getElementById("status");
     const valueInput = document.getElementById("value");
     const drop = document.getElementById("drop");
+    const mode = "{{ mode|escapejs }}";
 
     function setStatus(text, isError) {
       status.textContent = text;
       status.classList.toggle("error", Boolean(isError));
     }
 
-    input.addEventListener("change", function () {
+    function handleFile(event) {
+      const input = event.target;
       const file = input.files && input.files[0];
       if (!file) return;
 
@@ -94,7 +102,16 @@
         setStatus("Фото готово. Нажмите «Распознать цифры».", false);
       };
       image.src = URL.createObjectURL(file);
-    });
+    }
+
+    cameraInput.addEventListener("change", handleFile);
+    uploadInput.addEventListener("change", handleFile);
+
+    if (mode === "camera") {
+      cameraInput.click();
+    } else if (mode === "upload") {
+      uploadInput.click();
+    }
 
     function enhance(context, target) {
       const data = context.getImageData(0, 0, target.width, target.height);

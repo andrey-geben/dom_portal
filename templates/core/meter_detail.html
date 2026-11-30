@@ -8,6 +8,10 @@
     <div class="eyebrow"><a href="{% url 'my_meters' %}">← Мои приборы</a></div>
     <h1>{{ meter.get_kind_display }} · {{ meter.serial }}</h1>
     <div class="sub">{% if meter.premise %}кв. {{ meter.premise.number }}{% else %}ОДПУ{% endif %}{% if meter.model_name %} · {{ meter.model_name }}{% endif %}</div>
+    <div class="head-actions-inline">
+      <a class="btn btn-small" href="{% url 'scan_meter' meter.pk %}?mode=camera">Снять прибор</a>
+      <a class="btn btn-small btn-ghost" href="{% url 'scan_meter' meter.pk %}?mode=upload">Загрузить фото прибора</a>
+    </div>
   </div>
   <div class="head-note">
     Поверка до {{ next_verification|date:"d.m.Y"|default:"—" }}

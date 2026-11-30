@@ -295,7 +295,28 @@ class ScanMeterTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'capture="environment"')
         self.assertContains(response, "Распознать цифры")
+        self.assertContains(response, "Снять прибор")
+        self.assertContains(response, "Загрузить фото прибора")
         self.assertContains(response, "tesseract")
+
+    def test_meter_page_has_both_buttons(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("meter_detail", args=[self.meter.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f"/my/meter/{self.meter.pk}/scan/?mode=camera")
+        self.assertContains(response, f"/my/meter/{self.meter.pk}/scan/?mode=upload")
+
+    def test_mode_upload_opens(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("scan_meter", args=[self.meter.pk]) + "?mode=upload"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'const mode = "upload"')
 
     def test_foreign_meter_not_found(self):
         other = get_user_model().objects.create_user(username="+79000000032")

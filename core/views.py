@@ -363,7 +363,13 @@ def scan_meter(request, pk):
     return render(
         request,
         "core/scan_meter.html",
-        {"meter": meter, "last": last, "period": period, "house": House.objects.first()},
+        {
+            "meter": meter,
+            "last": last,
+            "period": period,
+            "mode": request.GET.get("mode", ""),
+            "house": House.objects.first(),
+        },
     )
 
 
