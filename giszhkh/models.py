@@ -113,6 +113,7 @@ class GisMessage(models.Model):
         READING = "reading", "Показание"
         ACT = "act", "Акт выполненных работ"
         TICKET = "ticket", "Заявка"
+        MEETING = "meeting", "ОСС: итоги голосования"
 
     class Status(models.TextChoices):
         PENDING = "pending", "В очереди"

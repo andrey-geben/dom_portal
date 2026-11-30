@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Голосования · Кабинет{% endblock %}
 
@@ -27,7 +27,8 @@
       <tbody>
         {% for row in rows %}
         <tr>
-          <td>{{ row.meeting.title }}</td>
+          <td>{{ row.meeting.title }}
+            {% if row.meeting.source == "gis" %}<span class="chip chip-work">из ГИС ЖКХ</span>{% endif %}</td>
           <td>{% if row.meeting.opens_at %}{{ row.meeting.opens_at|date:"d.m.Y H:i" }} — {{ row.meeting.closes_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
           <td>{{ row.items }}</td>
           <td>{{ row.voted }} из {{ row.items }}</td>

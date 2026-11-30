@@ -58,6 +58,7 @@
   {% endfor %}
 
   <button class="btn btn-wide" type="submit">Проголосовать</button>
+  <a class="btn btn-wide btn-ghost" href="{% url 'my_ballot_pdf' meeting.pk %}" target="_blank">Скачать бумажный бюллетень</a>
 </form>
 
 <p class="muted">Голос можно изменить до окончания голосования. Все действия фиксируются в журнале доступа.</p>

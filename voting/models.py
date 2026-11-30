@@ -19,6 +19,10 @@ class Meeting(models.Model):
         OPEN = "open", "Идёт голосование"
         CLOSED = "closed", "Завершено"
 
+    class Source(models.TextChoices):
+        PORTAL = "portal", "Создано в портале"
+        GIS = "gis", "Импортировано из ГИС ЖКХ"
+
     class Form(models.TextChoices):
         IN_PERSON = "in_person", "Очное"
         ABSENTEE = "absentee", "Заочное"
@@ -26,6 +30,12 @@ class Meeting(models.Model):
         VIDEO = "video", "Видеоконференция"
 
     house = models.ForeignKey(House, on_delete=models.CASCADE, related_name="meetings", verbose_name="дом")
+    source = models.CharField("источник", max_length=10, choices=Source.choices, default=Source.PORTAL)
+    external_id = models.CharField(
+        "идентификатор в ГИС ЖКХ", max_length=100, blank=True, db_index=True,
+        help_text="Если собрание объявлено в ГИС ЖКХ, здесь хранится его номер.",
+    )
+    imported_at = models.DateTimeField("импортировано", null=True, blank=True)
     title = models.CharField("тема собрания", max_length=200)
     form = models.CharField("форма", max_length=10, choices=Form.choices, default=Form.ABSENTEE)
     status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.DRAFT)

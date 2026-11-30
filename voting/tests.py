@@ -166,3 +166,53 @@ class VotingTests(TestCase):
         self.client.post(reverse("my_meeting_join", args=[self.meeting.pk]), {"code": "4821"})
         attendance = MeetingAttendance.objects.get(meeting=self.meeting)
         self.assertTrue(attendance.confirmed)
+
+
+class GisMeetingImportTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.staff = get_user_model().objects.create_user(username="gis_oss", is_staff=True)
+
+    def payload(self):
+        return {
+            "meetings": [{
+                "external_id": "GIS-OSS-42",
+                "title": "Собрание по ГИС ЖКХ",
+                "form": "absentee",
+                "initiator": "Администрация",
+                "opens_at": "2026-12-01T10:00:00+05:00",
+                "closes_at": "2026-12-15T20:00:00+05:00",
+                "items": [
+                    {"order": 1, "title": "Утвердить отчёт"},
+                    {"order": 2, "title": "Выбрать совет дома"},
+                ],
+            }]
+        }
+
+    def test_import_creates_and_updates(self):
+        import json
+        import tempfile
+
+        from django.core.management import call_command
+
+        path = tempfile.mktemp(suffix=".json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(self.payload(), handle, ensure_ascii=False)
+
+        call_command("gis_import_meetings", "--file", path, verbosity=0)
+        meeting = Meeting.objects.get(external_id="GIS-OSS-42")
+        self.assertEqual(meeting.source, Meeting.Source.GIS)
+        self.assertEqual(meeting.items.count(), 2)
+
+        call_command("gis_import_meetings", "--file", path, verbosity=0)
+        self.assertEqual(Meeting.objects.filter(external_id="GIS-OSS-42").count(), 1)
+        self.assertEqual(meeting.items.count(), 2)
+
+    def test_ballots_pdf(self):
+        self.client.force_login(self.staff)
+        meeting = Meeting.objects.create(house=self.house, title="Бюллетени", status=Meeting.Status.OPEN)
+        AgendaItem.objects.create(meeting=meeting, order=1, title="Вопрос")
+
+        response = self.client.get(reverse("meeting_ballots_pdf", args=[meeting.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b"%PDF"))

@@ -14,6 +14,7 @@
   </div>
   <div class="head-note">
     <a class="btn btn-small btn-ghost" href="{% url 'meeting_registry_pdf' meeting.pk %}" target="_blank">Реестр PDF</a>
+    <a class="btn btn-small btn-ghost" href="{% url 'meeting_ballots_pdf' meeting.pk %}" target="_blank">Бюллетени PDF</a>
     {% if meeting.status == "closed" %}
       <a class="btn btn-small" href="{% url 'meeting_protocol_pdf' meeting.pk %}" target="_blank">Протокол PDF</a>
     {% endif %}

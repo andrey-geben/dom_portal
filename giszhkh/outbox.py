@@ -78,3 +78,28 @@ def enqueue_act(act) -> GisMessage:
 
 def enqueue_ticket(ticket) -> GisMessage:
     return enqueue(GisMessage.Kind.TICKET, ticket.pk, build_ticket_payload(ticket))
+
+
+def build_meeting_payload(meeting) -> str:
+    root = _root("MeetingResults")
+    ET.SubElement(root, "ExternalId").text = meeting.external_id or str(meeting.pk)
+    ET.SubElement(root, "Title").text = meeting.title
+    ET.SubElement(root, "ProtocolNumber").text = meeting.protocol_number
+    ET.SubElement(root, "ProtocolDate").text = (
+        meeting.protocol_date.isoformat() if meeting.protocol_date else ""
+    )
+    ET.SubElement(root, "Status").text = meeting.status
+    for item in meeting.items.all():
+        result = item.results()
+        node = ET.SubElement(root, "Question")
+        ET.SubElement(node, "Order").text = str(item.order)
+        ET.SubElement(node, "Title").text = item.title
+        ET.SubElement(node, "For").text = str(result["for"])
+        ET.SubElement(node, "Against").text = str(result["against"])
+        ET.SubElement(node, "Abstain").text = str(result["abstain"])
+        ET.SubElement(node, "Decision").text = item.decision
+    return ET.tostring(root, encoding="unicode")
+
+
+def enqueue_meeting(meeting) -> GisMessage:
+    return enqueue(GisMessage.Kind.MEETING, meeting.pk, build_meeting_payload(meeting))

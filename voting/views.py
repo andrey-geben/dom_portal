@@ -155,6 +155,13 @@ def desk_meeting_close(request, pk):
     if not meeting.protocol_number:
         meeting.protocol_number = f"{meeting.pk}/ОСС-{meeting.protocol_date:%Y}"
     meeting.save(update_fields=["status", "protocol_date", "protocol_number"])
+    try:
+        from giszhkh.outbox import enqueue_meeting
+
+        enqueue_meeting(meeting)
+    except Exception:
+        pass
+
     messages.success(request, f"Голосование завершено. Протокол № {meeting.protocol_number}.")
     log(request, "update", meeting, note="ОСС: голосование завершено")
     return redirect("desk_meeting", pk=meeting.pk)
@@ -321,3 +328,36 @@ def my_meeting_join(request, pk):
         return redirect("my_vote", pk=meeting.pk)
 
     return redirect("my_vote", pk=meeting.pk)
+
+
+@desk_required
+def meeting_ballots_pdf(request, pk):
+    """Печатные бюллетени для всех собственников дома."""
+    from .ballots import build_ballots_pdf
+
+    meeting = get_object_or_404(Meeting.objects.prefetch_related("items"), pk=pk)
+    owners = meeting.eligible_owners()
+    content = build_ballots_pdf(meeting, owners)
+    response = HttpResponse(content, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="ballots-{meeting.pk}.pdf"'
+    return response
+
+
+@login_required
+def my_ballot_pdf(request, pk):
+    """Личный бюллетень собственника."""
+    from .ballots import build_personal_ballot_pdf
+
+    meeting = get_object_or_404(Meeting.objects.prefetch_related("items"), pk=pk)
+    person = getattr(request.user, "person", None)
+    if person is None:
+        raise Http404("Бюллетень не найден")
+
+    owner = next((item for item in meeting.eligible_owners() if item["person"].pk == person.pk), None)
+    if owner is None:
+        raise Http404("Вы не являетесь собственником в этом доме")
+
+    content = build_personal_ballot_pdf(meeting, owner)
+    response = HttpResponse(content, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="ballot-{meeting.pk}.pdf"'
+    return response
