@@ -21,6 +21,7 @@ urlpatterns = [
     path("my/esia/", core_views.my_esia_link, name="my_esia_link"),
     path("my/ownership/", core_views.my_ownership, name="my_ownership"),
     path("desk/proofs/", core_views.desk_proofs, name="desk_proofs"),
+    path("desk/demo/", core_views.desk_demo, name="desk_demo"),
     path("register/", core_views.register, name="register"),
     path("desk/", core_views.desk, name="desk"),
     path("registrations/", core_views.registrations, name="registrations"),

@@ -897,3 +897,32 @@ class OwnershipProofTests(TestCase):
         self.ownership.refresh_from_db()
         self.assertIsNotNone(self.ownership.verified_until)
         self.assertGreaterEqual((self.ownership.verified_until - d.today()).days, 360)
+
+
+class DemoPanelTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(username="demo_staff", is_staff=True)
+        self.resident = get_user_model().objects.create_user(username="+79000000801")
+        Person.objects.create(full_name="Демо", phone="+7 900 000-08-01", user=self.resident)
+
+    def test_demo_page_staff_only(self):
+        self.client.force_login(self.resident)
+        self.assertEqual(self.client.get("/desk/demo/").status_code, 302)
+
+        self.client.force_login(self.staff)
+        response = self.client.get("/desk/demo/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Демо-панель платформы")
+
+    def test_seed_demo_full_is_idempotent(self):
+        from django.core.management import call_command
+        from acts.models import Act
+        from chat.models import Post
+        from keys.models import Key
+        from voting.models import Meeting
+
+        call_command("seed_demo_full", verbosity=0)
+        first = (Act.objects.count(), Meeting.objects.count(), Post.objects.count(), Key.objects.count())
+        call_command("seed_demo_full", verbosity=0)
+        second = (Act.objects.count(), Meeting.objects.count(), Post.objects.count(), Key.objects.count())
+        self.assertEqual(first, second)

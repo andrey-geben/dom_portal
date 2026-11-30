@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Демо-панель · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Демо-панель платформы</h1>
+    <div class="sub">Все разделы для показа: данные подготовлены демонстрационным набором.</div>
+  </div>
+  <div class="head-note">
+    <a class="btn btn-small" href="{% url 'desk' %}">Панель правления</a>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="hint-card">
+  <b>Как показывать.</b> Открывайте разделы по порядку: дом → показания → заявки → осмотры →
+  акты → ОСС → чат → ключи. У каждого раздела есть данные: приборы с показаниями и фото,
+  заявки в разных статусах, акт с подписями, голосование с результатами, чат с опросом и обращением,
+  ключи с просроченной выдачей.
+</section>
+
+<section class="demo-grid">
+  {% for section in sections %}
+    <a class="demo-card" href="{{ section.url }}">
+      <div class="demo-count">{{ section.count }}</div>
+      <div class="demo-unit">{{ section.unit }}</div>
+      <div class="demo-title">{{ section.title }}</div>
+      <div class="muted">{{ section.note }}</div>
+    </a>
+  {% endfor %}
+</section>
+
+<section class="hint-card">
+  <b>Доступы для показа.</b>
+  Житель: <code>+7 900 000-00-01</code> … <code>-08</code> (без пароля).
+  Правление: <code>admin</code> / <code>admin</code>, затем <code>/desk/</code>.
+  Демо-данные создаются командой <code>python manage.py seed_demo_full</code>.
+</section>
+{% endblock %}

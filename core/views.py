@@ -838,3 +838,51 @@ def desk_proofs(request):
         "core/desk_proofs.html",
         {"proofs": proofs, "pending": proofs.filter(status=OwnershipProof.Status.PENDING).count()},
     )
+
+
+@desk_required
+def desk_demo(request):
+    """Демо-панель: все разделы платформы со счётчиками и ссылками."""
+    from django.urls import reverse
+
+    from acts.models import Act
+    from chat.models import Post
+    from core.models import AuditEvent, ConsentRecord, OwnershipProof
+    from giszhkh.models import GisMessage
+    from inspections.models import Defect, Inspection
+    from keys.models import Key
+    from meters.models import Meter, Reading
+    from tickets.models import Ticket
+    from voting.models import Meeting
+
+    house = House.objects.first()
+    sections = [
+        {"title": "Дома и паспорт", "count": House.objects.count(), "unit": "домов",
+         "url": reverse("house_detail", args=[house.pk]) if house else reverse("home"),
+         "note": "паспорт, площади, контакты, карта"},
+        {"title": "Приборы и показания", "count": Meter.objects.count(), "unit": "приборов",
+         "url": reverse("desk_meters"), "note": f"показаний: {Reading.objects.count()}"},
+        {"title": "Заявки АДС", "count": Ticket.objects.count(), "unit": "заявок",
+         "url": reverse("desk_tickets"), "note": "журнал для проверок"},
+        {"title": "Осмотры и дефекты", "count": Inspection.objects.count(), "unit": "осмотров",
+         "url": reverse("desk_inspections"), "note": f"дефектов: {Defect.objects.count()}"},
+        {"title": "Отчёты", "count": 1, "unit": "раздел", "url": reverse("desk_report"),
+         "note": "месячная сводка и публичный отчёт"},
+        {"title": "Акты выполненных работ", "count": Act.objects.count(), "unit": "актов",
+         "url": reverse("desk_acts"), "note": "ПЭП/КЭП, PDF, соглашение"},
+        {"title": "ОСС", "count": Meeting.objects.count(), "unit": "собраний",
+         "url": reverse("desk_meetings"), "note": "МАКС, видеоконференция, бюллетени"},
+        {"title": "Домовой чат", "count": Post.objects.count(), "unit": "сообщений",
+         "url": reverse("desk_chat"), "note": "опросы и коллективные обращения"},
+        {"title": "Ключи", "count": Key.objects.count(), "unit": "ключей",
+         "url": reverse("desk_keys"), "note": "журнал выдачи и возврата"},
+        {"title": "Права собственности", "count": OwnershipProof.objects.count(), "unit": "документов",
+         "url": reverse("desk_proofs"), "note": "подтверждение для заочного ОСС"},
+        {"title": "ГИС ЖКХ", "count": GisMessage.objects.count(), "unit": "сообщений",
+         "url": "/admin/giszhkh/gismessage/", "note": "очередь обмена"},
+        {"title": "Аудит ПДн", "count": AuditEvent.objects.count(), "unit": "событий",
+         "url": "/admin/core/auditevent/", "note": "журнал доступа"},
+        {"title": "Согласия", "count": ConsentRecord.objects.count(), "unit": "записей",
+         "url": "/admin/core/consentrecord/", "note": "версия и дата"},
+    ]
+    return render(request, "core/desk_demo.html", {"sections": sections, "house": house})

@@ -3,6 +3,7 @@
 <a href="{% url 'my_tickets' %}">Заявки</a>
 {% if user.is_staff %}<a href="{% url 'desk_acts' %}">Акты</a>{% elif user.is_authenticated %}<a href="{% url 'my_acts' %}">Акты</a>{% endif %}
 {% if user.is_staff %}<a href="{% url 'desk_keys' %}">Ключи</a>{% endif %}
+{% if user.is_staff %}<a href="{% url 'desk_demo' %}">Демо</a>{% endif %}
 {% if user.is_staff %}<a href="{% url 'desk_meetings' %}">ОСС</a>{% elif user.is_authenticated %}<a href="{% url 'my_meetings' %}">ОСС</a>{% endif %}
 {% if user.is_authenticated %}<a href="{% url 'chat_feed' %}">Чат</a>{% endif %}
 <a href="{% url 'desk_inspections' %}">Осмотры</a>

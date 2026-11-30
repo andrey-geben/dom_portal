@@ -1133,3 +1133,15 @@ td form {
 .inline-form .btn { margin: 0; }
 
 .max-guide { margin: 8px 0 8px 18px; padding: 0; font-size: 13px; line-height: 1.55; }
+
+/* Демо-панель */
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin: 16px 0; }
+.demo-card {
+  display: block; text-decoration: none; color: inherit;
+  background: var(--paper); border: 2px solid var(--ink);
+  padding: 14px; box-shadow: 6px 6px 0 rgba(28, 23, 19, .12);
+}
+.demo-card:hover { box-shadow: 8px 8px 0 rgba(165, 28, 28, .2); }
+.demo-count { font-family: "Oswald", sans-serif; font-size: 34px; color: var(--accent); line-height: 1; }
+.demo-unit { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.demo-title { margin-top: 8px; font-weight: 600; }
