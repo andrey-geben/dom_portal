@@ -19,3 +19,12 @@ media/
 # OS
 Thumbs.db
 .DS_Store
+
+# Локальные данные и резервные копии
+backups/
+db.before-*.sqlite3
+test-media*/
+*.log
+.env
+.env.*
+!deploy/.env.example
