@@ -1,4 +1,4 @@
-"""Печатная форма акта в PDF (reportlab, шрифт с кириллицей)."""
+﻿"""Печатная форма акта в PDF (reportlab, шрифт с кириллицей)."""
 from __future__ import annotations
 
 from io import BytesIO
@@ -8,12 +8,9 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-FONT = "PortalArial"
-FONT_BOLD = "PortalArial-Bold"
+from core.pdf import FONT, FONT_BOLD, register_fonts
 MONTHS = [
     "января", "февраля", "марта", "апреля", "мая", "июня",
     "июля", "августа", "сентября", "октября", "ноября", "декабря",
@@ -21,11 +18,7 @@ MONTHS = [
 
 
 def _register_fonts() -> None:
-    if FONT in pdfmetrics.getRegisteredFontNames():
-        return
-    fonts = Path(r"C:\Windows\Fonts")
-    pdfmetrics.registerFont(TTFont(FONT, str(fonts / "arial.ttf")))
-    pdfmetrics.registerFont(TTFont(FONT_BOLD, str(fonts / "arialbd.ttf")))
+    register_fonts()
 
 
 def build_act_pdf(act) -> bytes:

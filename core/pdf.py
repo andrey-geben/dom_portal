@@ -1,4 +1,4 @@
-"""Общие средства PDF: шрифты с кириллицей и базовые стили."""
+﻿"""Общие средства PDF: шрифты с кириллицей и базовые стили."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,17 +12,31 @@ FONT = "PortalArial"
 FONT_BOLD = "PortalArial-Bold"
 
 
+def _find_font(names: list[str]) -> Path | None:
+    for candidate in names:
+        path = Path(candidate)
+        if path.exists():
+            return path
+    return None
+
+
 def register_fonts() -> None:
     if FONT in pdfmetrics.getRegisteredFontNames():
         return
-    fonts = Path(r"C:\Windows\Fonts")
-    regular = fonts / "arial.ttf"
-    bold = fonts / "arialbd.ttf"
-    if not regular.exists():
-        # запасной вариант — DejaVu, если есть в системе
-        alt = fonts / "DejaVuSans.ttf"
-        regular = alt if alt.exists() else regular
-        bold = fonts / "DejaVuSans-Bold.ttf" if (fonts / "DejaVuSans-Bold.ttf").exists() else regular
+    regular = _find_font([
+        r"C:\Windows\Fonts\arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    ])
+    bold = _find_font([
+        r"C:\Windows\Fonts\arialbd.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    ]) or regular
+    if regular is None:
+        raise RuntimeError("Не найден шрифт с кириллицей для PDF")
     pdfmetrics.registerFont(TTFont(FONT, str(regular)))
     pdfmetrics.registerFont(TTFont(FONT_BOLD, str(bold)))
 
