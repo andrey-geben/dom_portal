@@ -158,3 +158,125 @@ input[type=submit]:hover, .button:hover { background: #b32828 !important; }
   margin-left: 12px;
 }
 .admin-console:hover { background: #ffd76a; color: #8f1d1d !important; }
+
+/* Принудительно светлая тема: админка не должна уходить в тёмный режим ОС */
+:root,
+html[data-theme="light"],
+html[data-theme="auto"] {
+  color-scheme: light;
+  --primary: #8f1d1d;
+  --secondary: #a51c1d;
+  --accent: #d9a441;
+  --body-bg: #f2e9d8;
+  --body-fg: #1c1713;
+  --body-quiet-color: #6b6157;
+  --body-medium-color: #3a3128;
+  --body-loud-color: #1c1713;
+  --link-fg: #8f1d1d;
+  --link-hover-color: #a51c1d;
+  --link-selected-fg: #1c1713;
+  --hairline-color: #d8c9ab;
+  --border-color: #c9b795;
+  --darkened-bg: #efe5d2;
+  --selected-bg: #e8d9bd;
+  --selected-row: #f6ecd8;
+  --header-bg: #8f1d1d;
+  --header-color: #f8f1e2;
+  --header-link-color: #ffd76a;
+  --breadcrumbs-bg: #a51c1d;
+  --breadcrumbs-fg: #f8f1e2;
+  --breadcrumbs-link-fg: #ffd76a;
+  --button-bg: #a51c1d;
+  --button-fg: #fff8e6;
+  --button-hover-bg: #8f1d1d;
+  --default-button-bg: #8f1d1d;
+  --default-button-hover-bg: #a51c1d;
+  --object-tools-bg: #1c1713;
+  --object-tools-fg: #f8f1e2;
+  --object-tools-hover-bg: #a51c1d;
+  --close-button-bg: #1c1713;
+  --close-button-hover-bg: #a51c1d;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"],
+  html[data-theme="dark"] {
+    color-scheme: light;
+    --body-bg: #f2e9d8;
+    --body-fg: #1c1713;
+    --body-quiet-color: #6b6157;
+    --body-medium-color: #3a3128;
+    --body-loud-color: #1c1713;
+    --link-fg: #8f1d1d;
+    --link-hover-color: #a51c1d;
+    --link-selected-fg: #1c1713;
+    --hairline-color: #d8c9ab;
+    --border-color: #c9b795;
+    --darkened-bg: #efe5d2;
+    --selected-bg: #e8d9bd;
+    --selected-row: #f6ecd8;
+    --header-bg: #8f1d1d;
+    --header-color: #f8f1e2;
+    --header-link-color: #ffd76a;
+    --breadcrumbs-bg: #a51c1d;
+    --breadcrumbs-fg: #f8f1e2;
+    --breadcrumbs-link-fg: #ffd76a;
+    --button-bg: #a51c1d;
+    --button-fg: #fff8e6;
+    --button-hover-bg: #8f1d1d;
+  }
+}
+
+/* Таблицы и заголовки — читаемые при любом режиме ОС */
+#content h1,
+#content h2,
+#content h3,
+.module h2,
+.module caption {
+  color: #1c1713 !important;
+}
+#content h1 {
+  font-family: "Oswald", "Arial Narrow", sans-serif;
+  letter-spacing: .02em;
+}
+.results table thead th,
+table thead th,
+.module table thead th,
+#result_list thead th {
+  background: #8f1d1d !important;
+  color: #f8f1e2 !important;
+  border-color: #1c1713 !important;
+}
+.results table thead th a,
+#result_list thead th a {
+  color: #ffd76a !important;
+}
+.results table tbody td,
+#result_list tbody td {
+  color: #1c1713 !important;
+  background: #fffdf7;
+  border-bottom: 1px solid #e3d6bb;
+}
+.results table tbody tr:nth-child(even) td,
+#result_list tbody tr:nth-child(even) td {
+  background: #faf3e4;
+}
+#changelist-filter {
+  background: #f8f1e2 !important;
+  border: 2px solid #1c1713 !important;
+}
+#changelist-filter h2,
+#changelist-filter h3 {
+  background: #a51c1d !important;
+  color: #f8f1e2 !important;
+}
+#changelist-filter a,
+#changelist-filter li.selected a {
+  color: #8f1d1d !important;
+}
+.paginator,
+.actions,
+#toolbar {
+  background: #f8f1e2 !important;
+  color: #1c1713 !important;
+}
