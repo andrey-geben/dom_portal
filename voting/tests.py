@@ -216,3 +216,71 @@ class GisMeetingImportTests(TestCase):
         response = self.client.get(reverse("meeting_ballots_pdf", args=[meeting.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.content.startswith(b"%PDF"))
+
+
+class GisSyncTests(TestCase):
+    def setUp(self):
+        from giszhkh.models import GisSettings
+
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        settings = GisSettings.get()
+        settings.is_enabled = True
+        settings.mock_mode = True
+        settings.save()
+
+    def _write(self, payload):
+        import json
+        import tempfile
+
+        path = tempfile.mktemp(suffix=".json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False)
+        return path
+
+    def test_import_deduplicates_without_external_id(self):
+        from django.core.management import call_command
+
+        payload = {"meetings": [{
+            "title": "Собрание без номера ГИС",
+            "form": "absentee",
+            "opens_at": "2026-12-01T10:00:00+05:00",
+            "items": [{"order": 1, "title": "Вопрос"}],
+        }]}
+        path = self._write(payload)
+        call_command("gis_import_meetings", "--file", path, verbosity=0)
+        call_command("gis_import_meetings", "--file", path, verbosity=0)
+
+        self.assertEqual(Meeting.objects.filter(title="Собрание без номера ГИС").count(), 1)
+
+    def test_import_stores_external_results(self):
+        from django.core.management import call_command
+
+        payload = {"meetings": [{
+            "external_id": "GIS-R-1",
+            "title": "Итоги из ГИС",
+            "form": "absentee",
+            "opens_at": "2026-12-01T10:00:00+05:00",
+            "items": [{"order": 1, "title": "Вопрос"}],
+            "results": {"quorum_percent": 61.5, "items": [{"order": 1, "for": 10}]},
+        }]}
+        call_command("gis_import_meetings", "--file", self._write(payload), verbosity=0)
+
+        meeting = Meeting.objects.get(external_id="GIS-R-1")
+        self.assertEqual(meeting.external_results["quorum_percent"], 61.5)
+
+    def test_export_is_idempotent(self):
+        from django.core.management import call_command
+        from giszhkh.models import GisMessage
+
+        meeting = Meeting.objects.create(
+            house=self.house, title="Своё собрание", form=Meeting.Form.ABSENTEE,
+            status=Meeting.Status.OPEN, opens_at=timezone.now(),
+        )
+        AgendaItem.objects.create(meeting=meeting, order=1, title="Вопрос")
+
+        call_command("gis_export_meetings", verbosity=0)
+        call_command("gis_export_meetings", verbosity=0)
+
+        self.assertEqual(GisMessage.objects.filter(kind=GisMessage.Kind.MEETING).count(), 1)
+        meeting.refresh_from_db()
+        self.assertEqual(meeting.export_status, "sent")

@@ -1,4 +1,4 @@
-"""Электронное голосование на общем собрании собственников (ОСС)."""
+﻿"""Электронное голосование на общем собрании собственников (ОСС)."""
 from __future__ import annotations
 
 import hashlib
@@ -36,6 +36,17 @@ class Meeting(models.Model):
         help_text="Если собрание объявлено в ГИС ЖКХ, здесь хранится его номер.",
     )
     imported_at = models.DateTimeField("импортировано", null=True, blank=True)
+    dedup_key = models.CharField(
+        "ключ дедупликации", max_length=40, blank=True, null=True, unique=True,
+        help_text="Отпечаток собрания: дом, тема, дата начала, форма. Защищает от повторного импорта.",
+    )
+    exported_at = models.DateTimeField("выгружено в ГИС", null=True, blank=True)
+    export_status = models.CharField(
+        "статус выгрузки", max_length=10,
+        choices=[("pending", "Не выгружено"), ("sent", "Выгружено"), ("error", "Ошибка")],
+        default="pending",
+    )
+    external_results = models.JSONField("итоги из ГИС", default=dict, blank=True)
     title = models.CharField("тема собрания", max_length=200)
     form = models.CharField("форма", max_length=10, choices=Form.choices, default=Form.ABSENTEE)
     status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.DRAFT)
