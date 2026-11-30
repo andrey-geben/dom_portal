@@ -28,13 +28,29 @@
       <input type="file" id="photo-camera" accept="image/*" capture="environment" class="visually-hidden">
       <input type="file" id="photo-upload" accept="image/*" class="visually-hidden">
     </div>
+
     <div class="scan-placeholder" id="drop">
       <span class="scan-drop-icon">📷</span>
       <b>Фото прибора</b>
       <span class="muted">Снимите счётчик камерой или загрузите готовое фото</span>
     </div>
-    <img id="preview" class="scan-preview" alt="Фото счётчика" hidden>
+
+    <div class="crop-stage" id="cropStage" hidden>
+      <img id="preview" class="scan-preview" alt="Фото счётчика">
+      <div class="crop-box" id="cropBox">
+        <span class="crop-handle nw" data-h="nw"></span>
+        <span class="crop-handle ne" data-h="ne"></span>
+        <span class="crop-handle sw" data-h="sw"></span>
+        <span class="crop-handle se" data-h="se"></span>
+      </div>
+    </div>
+
     <canvas id="work" hidden></canvas>
+
+    <p class="muted scan-hint" id="cropHint" hidden>
+      Подвиньте рамку на цифры табло: так распознавание не зацепит серийный номер.
+      Уголки рамки можно тянуть.
+    </p>
   </section>
 
   <section class="scan-result">
@@ -78,6 +94,9 @@
     const cameraInput = document.getElementById("photo-camera");
     const uploadInput = document.getElementById("photo-upload");
     const preview = document.getElementById("preview");
+    const stage = document.getElementById("cropStage");
+    const box = document.getElementById("cropBox");
+    const hint = document.getElementById("cropHint");
     const canvas = document.getElementById("work");
     const button = document.getElementById("recognize");
     const status = document.getElementById("status");
@@ -85,38 +104,70 @@
     const drop = document.getElementById("drop");
     const mode = "{{ mode|escapejs }}";
 
+    const MAX_DELTA = {{ max_delta }};
+    const MIN_W = 60;
+    const MIN_H = 30;
+
+    let crop = { x: 0, y: 0, w: 0, h: 0 };
+    let drag = null;
+
     function setStatus(text, isError) {
       status.textContent = text;
       status.classList.toggle("error", Boolean(isError));
     }
 
-    function handleFile(event) {
+    function stageSize() {
+      return { w: stage.clientWidth, h: stage.clientHeight };
+    }
+
+    function clampCrop() {
+      const size = stageSize();
+      crop.w = Math.max(MIN_W, Math.min(crop.w, size.w));
+      crop.h = Math.max(MIN_H, Math.min(crop.h, size.h));
+      crop.x = Math.max(0, Math.min(crop.x, size.w - crop.w));
+      crop.y = Math.max(0, Math.min(crop.y, size.h - crop.h));
+    }
+
+    function applyCrop() {
+      clampCrop();
+      box.style.left = crop.x + "px";
+      box.style.top = crop.y + "px";
+      box.style.width = crop.w + "px";
+      box.style.height = crop.h + "px";
+    }
+
+    function resetCrop() {
+      const size = stageSize();
+      crop = { w: size.w * 0.7, h: size.h * 0.28 };
+      crop.x = (size.w - crop.w) / 2;
+      crop.y = (size.h - crop.h) / 2;
+      applyCrop();
+    }
+
+    function loadFile(event) {
       const input = event.target;
       const file = input.files && input.files[0];
       if (!file) return;
 
       const image = new Image();
       image.onload = function () {
-        const maxWidth = 1400;
-        const scale = Math.min(1, maxWidth / image.width);
-        canvas.width = Math.round(image.width * scale);
-        canvas.height = Math.round(image.height * scale);
-
-        const context = canvas.getContext("2d");
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        enhance(context, canvas);
-
-        preview.src = canvas.toDataURL("image/jpeg", 0.9);
-        preview.hidden = false;
+        preview.src = image.src;
+        stage.hidden = false;
+        hint.hidden = false;
         drop.classList.add("compact");
-        button.disabled = false;
-        setStatus("Фото готово. Нажмите «Распознать цифры».", false);
+        button.disabled = true;
+
+        requestAnimationFrame(function () {
+          resetCrop();
+          button.disabled = false;
+          setStatus("Рамка стоит на табло. Поправьте её и нажмите «Распознать цифры».", false);
+        });
       };
       image.src = URL.createObjectURL(file);
     }
 
-    cameraInput.addEventListener("change", handleFile);
-    uploadInput.addEventListener("change", handleFile);
+    cameraInput.addEventListener("change", loadFile);
+    uploadInput.addEventListener("change", loadFile);
 
     if (mode === "camera") {
       setStatus("Нажмите «Снять прибор» — откроется камера телефона.", false);
@@ -126,15 +177,122 @@
       document.querySelector('label[for="photo-upload"]').classList.add("pulse");
     }
 
-    function enhance(context, target) {
-      const data = context.getImageData(0, 0, target.width, target.height);
-      const pixels = data.data;
+    box.addEventListener("pointerdown", function (event) {
+      event.preventDefault();
+      const handle = event.target.dataset ? event.target.dataset.h : null;
+      drag = {
+        mode: handle || "move",
+        startX: event.clientX,
+        startY: event.clientY,
+        crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h }
+      };
+      box.setPointerCapture(event.pointerId);
+    });
+
+    box.addEventListener("pointermove", function (event) {
+      if (!drag) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      const size = stageSize();
+
+      if (drag.mode === "move") {
+        crop.x = drag.crop.x + dx;
+        crop.y = drag.crop.y + dy;
+      } else {
+        const left = drag.mode.indexOf("w") !== -1;
+        const top = drag.mode.indexOf("n") !== -1;
+        if (left) {
+          crop.x = drag.crop.x + dx;
+          crop.w = drag.crop.w - dx;
+        } else {
+          crop.w = drag.crop.w + dx;
+        }
+        if (top) {
+          crop.y = drag.crop.y + dy;
+          crop.h = drag.crop.h - dy;
+        } else {
+          crop.h = drag.crop.h + dy;
+        }
+        if (crop.w < MIN_W) { crop.w = MIN_W; }
+        if (crop.h < MIN_H) { crop.h = MIN_H; }
+      }
+
+      crop.w = Math.min(crop.w, size.w);
+      crop.h = Math.min(crop.h, size.h);
+      applyCrop();
+    });
+
+    function endDrag() { drag = null; }
+    box.addEventListener("pointerup", endDrag);
+    box.addEventListener("pointercancel", endDrag);
+
+    window.addEventListener("resize", function () {
+      if (!stage.hidden) applyCrop();
+    });
+
+    function otsuThreshold(pixels) {
+      const histogram = new Array(256).fill(0);
+      for (let i = 0; i < pixels.length; i += 4) {
+        histogram[pixels[i]] += 1;
+      }
+      const total = pixels.length / 4;
+      let sum = 0;
+      for (let t = 0; t < 256; t += 1) sum += t * histogram[t];
+
+      let sumB = 0;
+      let wB = 0;
+      let best = 0;
+      let threshold = 128;
+      for (let t = 0; t < 256; t += 1) {
+        wB += histogram[t];
+        if (wB === 0) continue;
+        const wF = total - wB;
+        if (wF === 0) break;
+        sumB += t * histogram[t];
+        const mB = sumB / wB;
+        const mF = (sum - sumB) / wF;
+        const between = wB * wF * (mB - mF) * (mB - mF);
+        if (between > best) {
+          best = between;
+          threshold = t;
+        }
+      }
+      return threshold;
+    }
+
+    function buildCroppedCanvas() {
+      const scaleX = preview.naturalWidth / stage.clientWidth;
+      const scaleY = preview.naturalHeight / stage.clientHeight;
+
+      let sourceWidth = Math.max(1, Math.round(crop.w * scaleX));
+      let sourceHeight = Math.max(1, Math.round(crop.h * scaleY));
+
+      const targetWidth = Math.min(1600, Math.max(700, sourceWidth * 2));
+      const ratio = targetWidth / sourceWidth;
+
+      canvas.width = targetWidth;
+      canvas.height = Math.max(1, Math.round(sourceHeight * ratio));
+
+      const context = canvas.getContext("2d");
+      context.imageSmoothingEnabled = true;
+      context.drawImage(
+        preview,
+        Math.round(crop.x * scaleX), Math.round(crop.y * scaleY), sourceWidth, sourceHeight,
+        0, 0, canvas.width, canvas.height
+      );
+
+      const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+      const pixels = imageData.data;
       for (let i = 0; i < pixels.length; i += 4) {
         const gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-        const contrast = gray > 140 ? 255 : gray < 90 ? 0 : gray;
-        pixels[i] = pixels[i + 1] = pixels[i + 2] = contrast;
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = gray;
       }
-      context.putImageData(data, 0, 0);
+      const threshold = otsuThreshold(pixels);
+      for (let i = 0; i < pixels.length; i += 4) {
+        const value = pixels[i] > threshold ? 255 : 0;
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
+      }
+      context.putImageData(imageData, 0, 0);
     }
 
     function collectCandidates(data) {
@@ -143,39 +301,27 @@
       const tariff = tariffSelect ? tariffSelect.value : "";
       const previousRaw = previousMap[tariff] || "";
       const previous = previousRaw === "" ? null : parseFloat(previousRaw);
-      const maxDelta = {{ max_delta }};
 
       const items = [];
-      const words = data.words || [];
-
-      words.forEach(function (word) {
+      (data.words || []).forEach(function (word) {
         const text = (word.text || "").trim();
-        if (!/^\d{4,8}$/.test(text)) return;
-
-        const bbox = word.bbox || {};
-        const cx = (bbox.x0 + bbox.x1) / 2;
-        const cy = (bbox.y0 + bbox.y1) / 2;
-        const inCenter =
-          cx > canvas.width * 0.12 && cx < canvas.width * 0.88 &&
-          cy > canvas.height * 0.15 && cy < canvas.height * 0.85;
+        if (!/^\d{3,9}$/.test(text)) return;
 
         let score = ((word.confidence || 50) / 100) * 2;
-        score += inCenter ? 3 : 0;
-        score += { 4: 0.5, 5: 2, 6: 2.5, 7: 1.5, 8: 0.5 }[text.length] || 0;
+        score += { 3: 0.5, 4: 1.5, 5: 2.5, 6: 3, 7: 2, 8: 1, 9: 0.5 }[text.length] || 0;
 
         const value = parseInt(text, 10);
         if (previous !== null) {
           const delta = value - previous;
-          if (delta >= 0 && delta <= maxDelta) score += 4;
-          else if (delta < 0) score -= 2.5;
-          else score -= 2;
+          if (delta >= 0 && delta <= MAX_DELTA) score += 5;
+          else if (delta < 0) score -= 2;
+          else score -= 1.5;
         }
-
         items.push({ text: text, value: value, score: score });
       });
 
       if (!items.length) {
-        (data.text || "").match(/\d{4,8}/g)?.forEach(function (text) {
+        (data.text || "").match(/\d{3,9}/g)?.forEach(function (text) {
           items.push({ text: text, value: parseInt(text, 10), score: 1 });
         });
       }
@@ -192,8 +338,8 @@
     }
 
     function showCandidates(list) {
-      const box = document.getElementById("candidates");
-      box.innerHTML = "";
+      const container = document.getElementById("candidates");
+      container.innerHTML = "";
       list.forEach(function (item) {
         const chip = document.createElement("button");
         chip.type = "button";
@@ -203,7 +349,7 @@
           valueInput.value = item.text;
           setStatus("Выбрано показание: " + item.text, false);
         });
-        box.appendChild(chip);
+        container.appendChild(chip);
       });
     }
 
@@ -212,11 +358,18 @@
         setStatus("Библиотека распознавания не загрузилась. Введите показание вручную.", true);
         return;
       }
+      if (stage.hidden) {
+        setStatus("Сначала снимите прибор или загрузите фото.", true);
+        return;
+      }
 
       button.disabled = true;
-      setStatus("Распознаём… 0%", false);
+      setStatus("Готовим снимок…", false);
 
       try {
+        buildCroppedCanvas();
+
+        setStatus("Распознаём… 0%", false);
         const worker = await Tesseract.createWorker("eng", 1, {
           logger: function (info) {
             if (info.status === "recognizing text") {
@@ -225,7 +378,10 @@
           }
         });
 
-        await worker.setParameters({ tessedit_char_whitelist: "0123456789" });
+        await worker.setParameters({
+          tessedit_char_whitelist: "0123456789",
+          tessedit_pageseg_mode: "7"
+        });
         const result = await worker.recognize(canvas);
         await worker.terminate();
 
@@ -234,13 +390,11 @@
           valueInput.value = candidates[0].text;
           showCandidates(candidates);
           setStatus(
-            "Найдено чисел: " + candidates.length +
-            ". Подставлено " + candidates[0].text +
-            ". Если это не показание — выберите другое.",
+            "Распознано: " + candidates[0].text + ". Если не совпадает — выберите другое число.",
             false
           );
         } else {
-          setStatus("Цифры не распознаны. Сфотографируйте ближе или введите вручную.", true);
+          setStatus("Цифры не распознаны. Поправьте рамку или введите вручную.", true);
         }
       } catch (error) {
         setStatus("Ошибка распознавания: " + error.message + ". Введите вручную.", true);
