@@ -1,4 +1,4 @@
-from datetime import date, datetime
+﻿from datetime import date, datetime
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
@@ -103,7 +103,7 @@ def export_readings(request):
     sheet.title = f"{period:%m.%Y}"
 
     house = House.objects.first()
-    sheet.merge_cells("A1:I1")
+    sheet.merge_cells("A1:J1")
     sheet["A1"] = f"Показания приборов учёта за {period:%m.%Y}"
     sheet["A1"].font = Font(size=14, bold=True, color="0F2740")
     sheet["A2"] = f"Дом: {house}" if house else ""
@@ -112,6 +112,7 @@ def export_readings(request):
     headers = [
         "Квартира",
         "Прибор",
+        "Тариф",
         "Заводской №",
         "Показание",
         "Предыдущее",
@@ -138,6 +139,7 @@ def export_readings(request):
         values = [
             reading.meter.premise.number if reading.meter.premise_id else "ОДПУ",
             reading.meter.get_kind_display(),
+            reading.get_tariff_display() if reading.tariff else "—",
             reading.meter.serial,
             float(reading.value),
             float(previous) if previous is not None else None,
@@ -150,17 +152,17 @@ def export_readings(request):
             cell = sheet.cell(row=row_index, column=column, value=value)
             cell.border = border
             cell.font = Font(size=10)
-            if column in (4, 5, 6):
+            if column in (5, 6, 7):
                 cell.number_format = "0.000"
                 cell.alignment = Alignment(horizontal="right")
         row_index += 1
 
-    for column, width in enumerate([10, 16, 16, 12, 12, 10, 14, 12, 16], start=1):
+    for column, width in enumerate([10, 16, 14, 16, 12, 12, 10, 14, 12, 16], start=1):
         sheet.column_dimensions[get_column_letter(column)].width = width
 
     sheet.freeze_panes = "A4"
     if readings:
-        sheet.auto_filter.ref = f"A3:I{row_index - 1}"
+        sheet.auto_filter.ref = f"A3:J{row_index - 1}"
 
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

@@ -385,3 +385,77 @@ class CommonMeterTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(meter.readings.exists())
+
+
+class TwoTariffTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="77", area=40)
+        self.user = get_user_model().objects.create_user(username="+79000000061")
+        self.person = Person.objects.create(full_name="Тарифов Т. Т.", phone="+7 900 000-00-61", user=self.user)
+        Ownership.objects.create(premise=self.premise, person=self.person)
+        self.meter = Meter.objects.create(
+            premise=self.premise,
+            kind=Meter.Kind.ELECTRICITY,
+            serial="EL-TWO-1",
+            mpi_months=48,
+            is_two_tariff=True,
+        )
+
+    def submit(self, value, tariff=None):
+        data = {"meter": self.meter.pk, "value": str(value)}
+        if tariff is not None:
+            data["tariff"] = tariff
+        return self.client.post(reverse("submit_reading"), data)
+
+    def test_two_tariffs_are_separate(self):
+        self.client.force_login(self.user)
+
+        self.submit(100, "t1")
+        self.submit(50, "t2")
+
+        values = dict(self.meter.readings.values_list("tariff", "value"))
+        self.assertEqual(len(values), 2)
+        self.assertEqual(int(values["t1"]), 100)
+        self.assertEqual(int(values["t2"]), 50)
+
+    def test_same_tariff_updates_not_duplicates(self):
+        self.client.force_login(self.user)
+
+        self.submit(100, "t1")
+        self.submit(120, "t1")
+
+        self.assertEqual(self.meter.readings.filter(tariff="t1").count(), 1)
+        self.assertEqual(int(self.meter.readings.get(tariff="t1").value), 120)
+
+    def test_single_tariff_meter_ignores_tariff_field(self):
+        single = Meter.objects.create(
+            premise=self.premise,
+            kind=Meter.Kind.HOT_WATER,
+            serial="GV-SINGLE-1",
+            mpi_months=72,
+        )
+        self.client.force_login(self.user)
+
+        self.client.post(reverse("submit_reading"), {"meter": single.pk, "value": "10", "tariff": "t1"})
+
+        reading = single.readings.get()
+        self.assertEqual(reading.tariff, "")
+
+    def test_scan_page_shows_tariff_select(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("scan_meter", args=[self.meter.pk]))
+
+        self.assertContains(response, 'name="tariff"')
+        self.assertContains(response, "Т1 · день")
+        self.assertContains(response, "Т2 · ночь")
+
+    def test_cabinet_shows_both_tariffs(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("my_meters"))
+
+        self.assertContains(response, "Т1/Т2")
+        self.assertContains(response, 'name="tariff" value="t1"')
+        self.assertContains(response, 'name="tariff" value="t2"')

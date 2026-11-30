@@ -72,6 +72,11 @@ class Meter(models.Model):
     status = models.CharField("статус", max_length=20, choices=Status.choices, default=Status.ACTIVE)
 
     review_status = models.CharField("проверка", max_length=10, choices=Review.choices, default=Review.APPROVED)
+    is_two_tariff = models.BooleanField(
+        "два тарифа (Т1/Т2)",
+        default=False,
+        help_text="Для электроэнергии: показания подаются отдельно по дню и ночи.",
+    )
     submitted_by = models.ForeignKey(
         "core.Person",
         on_delete=models.SET_NULL,
@@ -193,8 +198,16 @@ class Reading(models.Model):
         CONFIRMED = "confirmed", "Принято"
         REJECTED = "rejected", "Отклонено"
 
+    class Tariff(models.TextChoices):
+        SINGLE = "", "Однотарифный"
+        T1 = "t1", "Т1 · день"
+        T2 = "t2", "Т2 · ночь"
+
     meter = models.ForeignKey(Meter, on_delete=models.CASCADE, related_name="readings", verbose_name="прибор")
     period = models.DateField("период", help_text="первое число расчётного месяца")
+    tariff = models.CharField(
+        "тариф", max_length=4, choices=Tariff.choices, blank=True, default=""
+    )
     value = models.DecimalField("показание", max_digits=12, decimal_places=3)
     source = models.CharField("источник", max_length=20, choices=Source.choices, default=Source.ADMIN)
     status = models.CharField("статус", max_length=20, choices=Status.choices, default=Status.DRAFT)
@@ -206,7 +219,9 @@ class Reading(models.Model):
         verbose_name_plural = "показания"
         ordering = ["-period", "meter__premise__number"]
         constraints = [
-            models.UniqueConstraint(fields=["meter", "period"], name="uniq_reading_per_meter_period"),
+            models.UniqueConstraint(
+                fields=["meter", "period", "tariff"], name="uniq_reading_per_meter_period_tariff"
+            ),
         ]
 
     def __str__(self) -> str:

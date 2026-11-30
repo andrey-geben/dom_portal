@@ -41,13 +41,17 @@
         <td><b>кв. {{ row.meter.premise.number }}</b></td>
         <td>
           {{ row.meter.get_kind_display }}
+          {% if row.meter.is_two_tariff %}<span class="chip chip-work">Т1/Т2</span>{% endif %}
           {% if not row.meter.is_approved %}
             <span class="chip chip-work">{{ row.meter.get_review_status_display }}</span>
           {% endif %}
           <div class="muted"><a href="{% url 'meter_detail' row.meter.id %}">{{ row.meter.serial }}</a> · история</div>
         </td>
         <td>
-          {% if row.last %}
+          {% if row.meter.is_two_tariff %}
+            <div>{% if row.last_t1 %}Т1: {{ row.last_t1.value|floatformat:"-3" }}{% else %}<span class="muted">Т1: нет</span>{% endif %}</div>
+            <div>{% if row.last_t2 %}Т2: {{ row.last_t2.value|floatformat:"-3" }}{% else %}<span class="muted">Т2: нет</span>{% endif %}</div>
+          {% elif row.last %}
             {{ row.last.value|floatformat:"-3" }}
             <div class="muted">{{ row.last.period|date:"m.Y" }}</div>
           {% else %}
@@ -55,7 +59,14 @@
           {% endif %}
         </td>
         <td>
-          {% if row.current %}
+          {% if row.meter.is_two_tariff %}
+            <div class="{% if row.current_t1 %}ok{% else %}muted{% endif %}">
+              Т1: {% if row.current_t1 %}{{ row.current_t1.value|floatformat:"-3" }}{% else %}не подано{% endif %}
+            </div>
+            <div class="{% if row.current_t2 %}ok{% else %}muted{% endif %}">
+              Т2: {% if row.current_t2 %}{{ row.current_t2.value|floatformat:"-3" }}{% else %}не подано{% endif %}
+            </div>
+          {% elif row.current %}
             <span class="ok">{{ row.current.value|floatformat:"-3" }}</span>
             <div class="muted">принято</div>
           {% else %}
@@ -72,15 +83,36 @@
         </td>
         <td>
           {% if row.meter.is_approved %}
-          <form method="post" action="{% url 'submit_reading' %}" class="reading-form">
-            {% csrf_token %}
-            <input type="hidden" name="meter" value="{{ row.meter.id }}">
-            <input class="input input-small" type="text" name="value" inputmode="decimal"
-                   placeholder="{% if row.last %}{{ row.last.value|floatformat:'-3' }}{% else %}0{% endif %}"
-                   aria-label="Новое показание">
-            <button class="btn btn-small" type="submit">Подать</button>
-          </form>
-          <a class="btn btn-small btn-ghost scan-link" href="{% url 'scan_meter' row.meter.id %}">С камеры</a>
+            {% if row.meter.is_two_tariff %}
+              <form method="post" action="{% url 'submit_reading' %}" class="reading-form">
+                {% csrf_token %}
+                <input type="hidden" name="meter" value="{{ row.meter.id }}">
+                <input type="hidden" name="tariff" value="t1">
+                <input class="input input-small" type="text" name="value" inputmode="decimal"
+                       placeholder="{% if row.last_t1 %}{{ row.last_t1.value|floatformat:'-3' }}{% else %}0{% endif %}"
+                       aria-label="Показание Т1">
+                <button class="btn btn-small" type="submit">Т1</button>
+              </form>
+              <form method="post" action="{% url 'submit_reading' %}" class="reading-form">
+                {% csrf_token %}
+                <input type="hidden" name="meter" value="{{ row.meter.id }}">
+                <input type="hidden" name="tariff" value="t2">
+                <input class="input input-small" type="text" name="value" inputmode="decimal"
+                       placeholder="{% if row.last_t2 %}{{ row.last_t2.value|floatformat:'-3' }}{% else %}0{% endif %}"
+                       aria-label="Показание Т2">
+                <button class="btn btn-small" type="submit">Т2</button>
+              </form>
+            {% else %}
+              <form method="post" action="{% url 'submit_reading' %}" class="reading-form">
+                {% csrf_token %}
+                <input type="hidden" name="meter" value="{{ row.meter.id }}">
+                <input class="input input-small" type="text" name="value" inputmode="decimal"
+                       placeholder="{% if row.last %}{{ row.last.value|floatformat:'-3' }}{% else %}0{% endif %}"
+                       aria-label="Новое показание">
+                <button class="btn btn-small" type="submit">Подать</button>
+              </form>
+            {% endif %}
+            <a class="btn btn-small btn-ghost scan-link" href="{% url 'scan_meter' row.meter.id %}">С камеры</a>
           {% else %}
             <span class="muted">после проверки</span>
           {% endif %}

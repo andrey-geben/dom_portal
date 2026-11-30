@@ -279,8 +279,12 @@ def my_meters(request):
         rows.append(
             {
                 "meter": meter,
-                "last": meter.readings.order_by("-period").first(),
-                "current": meter.readings.filter(period=period).first(),
+                "last": meter.readings.filter(tariff="").order_by("-period").first(),
+                "current": meter.readings.filter(period=period, tariff="").first(),
+                "last_t1": meter.readings.filter(tariff="t1").order_by("-period").first(),
+                "last_t2": meter.readings.filter(tariff="t2").order_by("-period").first(),
+                "current_t1": meter.readings.filter(period=period, tariff="t1").first(),
+                "current_t2": meter.readings.filter(period=period, tariff="t2").first(),
                 "next_verification": meter.next_verification,
                 "state": meter.verification_state,
             }
@@ -417,8 +421,14 @@ def submit_reading(request):
         messages.error(request, "Показание не может быть отрицательным.")
         return redirect("my_meters")
 
+    tariff = (request.POST.get("tariff") or "").strip()
+    if not meter.is_two_tariff or tariff not in dict(Reading.Tariff.choices):
+        tariff = ""
+
     period = date.today().replace(day=1)
-    previous = meter.readings.exclude(period=period).order_by("-period").first()
+    previous = (
+        meter.readings.filter(tariff=tariff).exclude(period=period).order_by("-period").first()
+    )
 
     if previous:
         if value < previous.value:
@@ -435,11 +445,16 @@ def submit_reading(request):
     Reading.objects.update_or_create(
         meter=meter,
         period=period,
+        tariff=tariff,
         defaults={
             "value": value,
             "source": Reading.Source.RESIDENT,
             "status": Reading.Status.CONFIRMED,
         },
     )
-    messages.success(request, f"Показание по прибору {meter.serial} за {period:%m.%Y} принято: {value}.")
+    tariff_label = f" ({Reading.Tariff(tariff).label})" if tariff else ""
+    messages.success(
+        request,
+        f"Показание по прибору {meter.serial}{tariff_label} за {period:%m.%Y} принято: {value}.",
+    )
     return redirect("my_meters")

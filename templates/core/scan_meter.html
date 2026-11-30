@@ -25,8 +25,8 @@
     <div class="scan-source">
       <label class="btn" for="photo-camera">Снять прибор</label>
       <label class="btn btn-ghost" for="photo-upload">Загрузить фото прибора</label>
-      <input type="file" id="photo-camera" accept="image/*" capture="environment" hidden>
-      <input type="file" id="photo-upload" accept="image/*" hidden>
+      <input type="file" id="photo-camera" accept="image/*" capture="environment" class="visually-hidden">
+      <input type="file" id="photo-upload" accept="image/*" class="visually-hidden">
     </div>
     <div class="scan-placeholder" id="drop">
       <span class="scan-drop-icon">📷</span>
@@ -44,6 +44,15 @@
     <form method="post" action="{% url 'submit_reading' %}" class="stack-form">
       {% csrf_token %}
       <input type="hidden" name="meter" value="{{ meter.id }}">
+      {% if meter.is_two_tariff %}
+      <div class="form-row">
+        <label class="field-label" for="tariff">Тариф</label>
+        <select class="input" id="tariff" name="tariff">
+          <option value="t1">Т1 · день</option>
+          <option value="t2">Т2 · ночь</option>
+        </select>
+      </div>
+      {% endif %}
       <div class="form-row">
         <label class="field-label" for="value">Показание за {{ period|date:"m.Y" }}</label>
         <input class="input" id="value" name="value" inputmode="decimal"
@@ -108,9 +117,11 @@
     uploadInput.addEventListener("change", handleFile);
 
     if (mode === "camera") {
-      cameraInput.click();
+      setStatus("Нажмите «Снять прибор» — откроется камера телефона.", false);
+      document.querySelector('label[for="photo-camera"]').classList.add("pulse");
     } else if (mode === "upload") {
-      uploadInput.click();
+      setStatus("Нажмите «Загрузить фото прибора» и выберите снимок.", false);
+      document.querySelector('label[for="photo-upload"]').classList.add("pulse");
     }
 
     function enhance(context, target) {

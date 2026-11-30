@@ -906,3 +906,22 @@ body {
   text-align: center;
 }
 .scan-placeholder.compact { display: none; }
+
+/* Скрытые file-поля: не display:none, чтобы клик по label работал на мобильных */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+}
+.scan-source label.pulse { animation: pulseBtn 1.4s ease-in-out 3; }
+@keyframes pulseBtn {
+  0%, 100% { box-shadow: 3px 3px 0 var(--ink); }
+  50% { box-shadow: 0 0 0 6px rgba(143, 29, 29, .25), 3px 3px 0 var(--ink); }
+}

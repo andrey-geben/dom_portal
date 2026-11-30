@@ -39,13 +39,13 @@ class Command(BaseCommand):
         )
 
         test_meters = [
-            ("TEST-HVS-001", Meter.Kind.COLD_WATER, "Кухня, ХВС", 72),
-            ("TEST-GVS-001", Meter.Kind.HOT_WATER, "Кухня, ГВС", 72),
-            ("TEST-EL-001", Meter.Kind.ELECTRICITY, "Щиток в прихожей", 48),
+            ("TEST-HVS-001", Meter.Kind.COLD_WATER, "Кухня, ХВС", 72, False),
+            ("TEST-GVS-001", Meter.Kind.HOT_WATER, "Кухня, ГВС", 72, False),
+            ("TEST-EL-001", Meter.Kind.ELECTRICITY, "Щиток в прихожей", 48, True),
         ]
 
         created = 0
-        for serial, kind, location, mpi in test_meters:
+        for serial, kind, location, mpi, two_tariff in test_meters:
             _, was_created = Meter.objects.update_or_create(
                 serial=serial,
                 defaults=dict(
@@ -54,6 +54,7 @@ class Command(BaseCommand):
                     model_name="Тестовый стенд",
                     location=location,
                     mpi_months=mpi,
+                    is_two_tariff=two_tariff,
                     review_status=Meter.Review.APPROVED,
                     status=Meter.Status.ACTIVE,
                 ),
