@@ -1086,3 +1086,48 @@ body {
   border: 2px dashed #fff8e6; box-shadow: 0 0 0 9999px rgba(20,16,12,.45);
   pointer-events: none;
 }
+
+/* Выравнивание кнопок: карточки и таблицы */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.25;
+  height: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+.hint-card .btn,
+.card .btn,
+.about-block .btn,
+.empty .btn {
+  margin: 10px 0 0;
+}
+.table-card .btn,
+.meters .btn,
+td .btn,
+th .btn {
+  margin: 0;
+  vertical-align: middle;
+}
+td .inline-form,
+td form {
+  margin: 0;
+}
+.hint-card,
+.card,
+.about-block,
+.table-card td {
+  overflow-wrap: anywhere;
+}
+
+/* Фильтры и кнопки в одну линию */
+.inline-form .input,
+.inline-form select {
+  min-width: 130px;
+  width: auto;
+}
+.inline-form .btn { margin: 0; }
