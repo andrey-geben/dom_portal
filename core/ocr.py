@@ -93,3 +93,46 @@ def recognize(data: bytes, mode: str = "auto") -> dict:
         "mode": used,
         "raw": best_text.strip()[:80],
     }
+
+
+def recognize_many(frames: list[bytes], mode: str = "auto") -> dict:
+    """Распознать серию кадров и выбрать значение по большинству."""
+    from collections import Counter
+
+    votes: Counter[str] = Counter()
+    modes: Counter[str] = Counter()
+    errors = 0
+
+    for frame in frames[:10]:
+        try:
+            result = recognize(frame, mode)
+        except OcrUnavailable:
+            raise
+        except Exception:
+            errors += 1
+            continue
+        modes[result.get("mode", mode)] += 1
+        if result["digits"]:
+            votes[result["digits"]] += 1
+
+    if not votes:
+        return {
+            "digits": "",
+            "candidates": [],
+            "votes": 0,
+            "frames": len(frames),
+            "errors": errors,
+            "engine": "tesseract",
+            "mode": modes.most_common(1)[0][0] if modes else mode,
+        }
+
+    best, best_votes = votes.most_common(1)[0]
+    return {
+        "digits": best,
+        "candidates": [value for value, _ in votes.most_common(5)],
+        "votes": best_votes,
+        "frames": len(frames),
+        "errors": errors,
+        "engine": "tesseract",
+        "mode": modes.most_common(1)[0][0] if modes else mode,
+    }

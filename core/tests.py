@@ -784,3 +784,30 @@ class OperationsTests(TestCase):
         from django.core.management import call_command
 
         call_command("security_check", verbosity=0)
+
+
+class OcrFramesTests(TestCase):
+    def test_majority_vote(self):
+        from unittest.mock import patch
+
+        from core import ocr
+
+        sequence = iter([
+            {"digits": "004281", "mode": "lcd"},
+            {"digits": "004281", "mode": "lcd"},
+            {"digits": "00428", "mode": "lcd"},
+        ])
+
+        with patch.object(ocr, "recognize", side_effect=lambda data, mode="auto": next(sequence)):
+            result = ocr.recognize_many([b"a", b"b", b"c"])
+
+        self.assertEqual(result["digits"], "004281")
+        self.assertEqual(result["votes"], 2)
+        self.assertEqual(result["frames"], 3)
+
+    def test_empty_frames(self):
+        from core.ocr import recognize_many
+
+        result = recognize_many([])
+        self.assertEqual(result["digits"], "")
+        self.assertEqual(result["frames"], 0)

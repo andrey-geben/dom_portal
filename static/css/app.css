@@ -1077,3 +1077,12 @@ body {
 /* ЖК-режим распознавания */
 .lcd-toggle { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin: 10px 0 4px; color: var(--muted); }
 .lcd-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+/* Живое распознавание */
+.live-wrap { position: relative; margin: 10px 0; border: 2px solid var(--ink); background: #000; }
+.live-wrap video { display: block; width: 100%; height: auto; }
+.live-frame {
+  position: absolute; left: 15%; top: 35%; width: 70%; height: 30%;
+  border: 2px dashed #fff8e6; box-shadow: 0 0 0 9999px rgba(20,16,12,.45);
+  pointer-events: none;
+}

@@ -27,6 +27,8 @@
       <label class="btn btn-ghost" for="photo-upload">Загрузить фото прибора</label>
       <input type="file" id="photo-camera" accept="image/*" capture="environment" class="visually-hidden">
       <input type="file" id="photo-upload" accept="image/*" class="visually-hidden">
+      <label class="btn btn-ghost" for="photo-video">Снять серию</label>
+      <input type="file" id="photo-video" accept="video/*" capture="environment" class="visually-hidden">
     </div>
 
     <div class="scan-placeholder" id="drop">
@@ -82,6 +84,11 @@
     <div class="scan-candidates" id="candidates"></div>
     <button class="btn btn-wide" type="button" id="recognize" disabled>Распознать цифры</button>
     <button class="btn btn-wide btn-ghost" type="button" id="recognizeServer" disabled>Распознать на сервере</button>
+    <button class="btn btn-wide btn-ghost" type="button" id="liveOcr">Живое распознавание</button>
+    <div class="live-wrap" id="liveWrap" hidden>
+      <video id="liveVideo" playsinline muted></video>
+      <div class="live-frame"></div>
+    </div>
     <label class="lcd-toggle">
       <input type="checkbox" id="lcdMode">
       ЖК-дисплей (слабый контраст, подсветка)
@@ -612,6 +619,158 @@
             serverButton.disabled = false;
           });
       }, "image/jpeg", 0.9);
+    });
+
+    /* ---- Серия кадров из видео ---- */
+    const videoInput = document.getElementById("photo-video");
+
+    function cropToCanvas(source, sx, sy, sw, sh) {
+      const target = document.createElement("canvas");
+      const width = Math.min(1200, Math.max(600, Math.round(sw)));
+      const ratio = width / sw;
+      target.width = width;
+      target.height = Math.round(sh * ratio);
+      target.getContext("2d").drawImage(source, sx, sy, sw, sh, 0, 0, target.width, target.height);
+      return target;
+    }
+
+    function postFrames(blobs) {
+      const form = new FormData();
+      blobs.forEach(function (blob, index) {
+        form.append("frames", blob, "frame" + index + ".jpg");
+      });
+      form.append("mode", document.getElementById("lcdMode").checked ? "lcd" : "auto");
+
+      return fetch("/api/ocr/frames/", {
+        method: "POST",
+        body: form,
+        headers: { "X-CSRFToken": csrfToken },
+        credentials: "same-origin"
+      }).then(function (response) { return response.json(); });
+    }
+
+    videoInput.addEventListener("change", function () {
+      const file = videoInput.files && videoInput.files[0];
+      if (!file) return;
+
+      setStatus("Разбираем видео на кадры…", false);
+      const video = document.createElement("video");
+      video.muted = true;
+      video.playsInline = true;
+      video.src = URL.createObjectURL(file);
+
+      video.onloadedmetadata = function () {
+        const duration = Math.min(video.duration || 2, 6);
+        const points = [0.1, 0.3, 0.5, 0.7, 0.9].map(function (part) { return duration * part; });
+        const blobs = [];
+        let index = 0;
+
+        function grab() {
+          if (index >= points.length) {
+            setStatus("Распознаём кадры…", false);
+            postFrames(blobs).then(function (data) {
+              if (!data.ok) { setStatus(data.error || "Не удалось распознать серию.", true); return; }
+              if (!data.digits) { setStatus("Цифры не найдены ни на одном кадре.", true); return; }
+              setDigits(data.digits);
+              setStatus("Серия: " + data.digits + " (" + data.votes + " из " + data.frames + " кадров).", false);
+            }).catch(function (error) { setStatus("Ошибка: " + error.message, true); });
+            return;
+          }
+          video.currentTime = points[index];
+          index += 1;
+        }
+
+        video.onseeked = function () {
+          const sx = video.videoWidth * 0.15;
+          const sy = video.videoHeight * 0.35;
+          const sw = video.videoWidth * 0.7;
+          const sh = video.videoHeight * 0.3;
+          cropToCanvas(video, sx, sy, sw, sh).toBlob(function (blob) {
+            if (blob) blobs.push(blob);
+            grab();
+          }, "image/jpeg", 0.9);
+        };
+
+        grab();
+      };
+    });
+
+    /* ---- Живое распознавание ---- */
+    const liveButton = document.getElementById("liveOcr");
+    const liveWrap = document.getElementById("liveWrap");
+    const liveVideo = document.getElementById("liveVideo");
+    let liveStream = null;
+    let liveTimer = null;
+    let liveBusy = false;
+    let liveLast = "";
+    let liveRepeat = 0;
+
+    function stopLive() {
+      if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+      if (liveStream) { liveStream.getTracks().forEach(function (t) { t.stop(); }); liveStream = null; }
+      liveWrap.hidden = true;
+      liveButton.textContent = "Живое распознавание";
+    }
+
+    function liveTick() {
+      if (liveBusy || !liveVideo.videoWidth) return;
+      liveBusy = true;
+      const canvas = cropToCanvas(
+        liveVideo,
+        liveVideo.videoWidth * 0.15, liveVideo.videoHeight * 0.35,
+        liveVideo.videoWidth * 0.7, liveVideo.videoHeight * 0.3
+      );
+      canvas.toBlob(function (blob) {
+        const form = new FormData();
+        form.append("photo", blob, "live.jpg");
+        form.append("mode", document.getElementById("lcdMode").checked ? "lcd" : "auto");
+        fetch("/api/ocr/reading/", {
+          method: "POST", body: form,
+          headers: { "X-CSRFToken": csrfToken }, credentials: "same-origin"
+        }).then(function (r) { return r.json(); }).then(function (data) {
+          liveBusy = false;
+          if (!data.ok || !data.digits) { setStatus("Ищем цифры в кадре…", false); return; }
+          if (data.digits === liveLast) {
+            liveRepeat += 1;
+          } else {
+            liveLast = data.digits;
+            liveRepeat = 1;
+          }
+          setStatus("Видим: " + data.digits + " (подтверждений " + liveRepeat + ")", false);
+          if (liveRepeat >= 2) {
+            setDigits(data.digits);
+            stopLive();
+            setStatus("Зафиксировано: " + data.digits + ". Проверьте и отправьте.", false);
+          }
+        }).catch(function () { liveBusy = false; });
+      }, "image/jpeg", 0.85);
+    }
+
+    liveButton.addEventListener("click", function () {
+      if (liveStream) { stopLive(); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus("Живой режим недоступен: камера не разрешена браузером.", true);
+        return;
+      }
+      if (!window.isSecureContext) {
+        setStatus("Живой режим требует HTTPS. Откройте портал по https:// или используйте «Снять серию».", true);
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+        .then(function (stream) {
+          liveStream = stream;
+          liveVideo.srcObject = stream;
+          liveVideo.play();
+          liveWrap.hidden = false;
+          liveButton.textContent = "Остановить";
+          liveLast = "";
+          liveRepeat = 0;
+          liveTimer = setInterval(liveTick, 900);
+          setStatus("Наведите камеру на табло — портал сам поймает момент.", false);
+        })
+        .catch(function (error) {
+          setStatus("Камера недоступна: " + error.message, true);
+        });
     });
 
   })();

@@ -26,6 +26,7 @@ urlpatterns = [
     path("my/", core_views.my_meters, name="my_meters"),
     path("my/reading/", core_views.submit_reading, name="submit_reading"),
     path("api/ocr/reading/", core_views.api_ocr_reading, name="api_ocr_reading"),
+    path("api/ocr/frames/", core_views.api_ocr_frames, name="api_ocr_frames"),
     path("my/meter/<int:pk>/", core_views.meter_detail, name="meter_detail"),
     path("my/meter/<int:pk>/scan/", core_views.scan_meter, name="scan_meter"),
     path("my/meter/add/", core_views.add_meter, name="add_meter"),

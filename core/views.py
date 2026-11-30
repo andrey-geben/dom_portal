@@ -692,3 +692,37 @@ def esia_callback(request):
         return redirect("login")
 
     return _esia_finish(request, profile)
+
+
+@login_required
+@require_POST
+def api_ocr_frames(request):
+    """Распознавание серии кадров: выбирает значение по большинству."""
+    from django.http import JsonResponse
+    from core import ocr as ocr_module
+
+    frames = request.FILES.getlist("frames")[:10]
+    if not frames:
+        return JsonResponse({"ok": False, "error": "Не переданы кадры."}, status=400)
+
+    mode = request.POST.get("mode", "auto")
+    if mode not in ("auto", "lcd"):
+        mode = "auto"
+
+    payload = []
+    for frame in frames:
+        if frame.size > 8 * 1024 * 1024:
+            continue
+        payload.append(frame.read())
+
+    if not payload:
+        return JsonResponse({"ok": False, "error": "Кадры слишком большие."}, status=400)
+
+    try:
+        result = ocr_module.recognize_many(payload, mode)
+    except ocr_module.OcrUnavailable as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=503)
+    except Exception as exc:  # noqa: BLE001
+        return JsonResponse({"ok": False, "error": f"Ошибка распознавания: {exc}"}, status=500)
+
+    return JsonResponse({"ok": True, **result})
