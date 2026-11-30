@@ -383,3 +383,24 @@ class CmsSignatureTests(TestCase):
         )
 
         self.assertFalse(ActSignature.objects.filter(act=self.act, cms_file__gt="").exists())
+
+
+class ActFormPagesTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.staff = get_user_model().objects.create_user(username="form_staff", is_staff=True)
+        self.rep = Person.objects.create(
+            full_name="Формов Ф. Ф.", phone="+7 900 000-11-01", role=Person.Role.CHAIRMAN,
+        )
+
+    def test_agreement_page_opens(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("desk_agreement"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Соглашение")
+
+    def test_new_act_page_opens(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("desk_act_new"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Новый акт")

@@ -24,9 +24,9 @@ class ActForm(forms.ModelForm):
 
     def __init__(self, *args, house=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["representative"].queryset = Person.objects.filter(
-            house=house, role__in=DESK_ROLES
-        ).order_by("full_name") if house else Person.objects.none()
+        self.fields["representative"].queryset = (
+            Person.objects.filter(role__in=DESK_ROLES, is_active=True).order_by("full_name")
+        )
         self.fields["representative"].required = False
         self.fields["period"].help_text = "Укажите первое число отчётного месяца"
 
@@ -50,7 +50,7 @@ class AgreementForm(forms.ModelForm):
 
     def __init__(self, *args, house=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["representative"].queryset = Person.objects.filter(
-            house=house, role__in=DESK_ROLES
-        ).order_by("full_name") if house else Person.objects.none()
+        self.fields["representative"].queryset = (
+            Person.objects.filter(role__in=DESK_ROLES, is_active=True).order_by("full_name")
+        )
         self.fields["representative"].required = False
