@@ -972,3 +972,20 @@ body {
 .crop-handle.ne { right: -9px; top: -9px; cursor: nesw-resize; }
 .crop-handle.sw { left: -9px; bottom: -9px; cursor: nesw-resize; }
 .crop-handle.se { right: -9px; bottom: -9px; cursor: nwse-resize; }
+
+/* Ручная докрутка изображения */
+.crop-controls {
+  margin-top: 12px;
+  padding: 12px;
+  border: 2px solid var(--ink);
+  background: #fffdf7;
+}
+.ctl-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; margin-bottom: 8px; }
+.ctl-row span { flex: 0 0 74px; text-transform: uppercase; letter-spacing: .05em; font-size: 11px; color: #6b6157; }
+.ctl-row input[type=range] { flex: 1; accent-color: var(--accent); }
+.ctl-inline { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 12.5px; margin-bottom: 10px; }
+.ctl-inline label { display: flex; align-items: center; gap: 6px; }
+.ctl-inline input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); }
+.processed-wrap { border-top: 1px dashed #d8c9ab; padding-top: 10px; }
+.processed-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #6b6157; margin-bottom: 6px; }
+.processed-preview { display: block; width: 100%; border: 1px solid var(--ink); background: #000; image-rendering: pixelated; }

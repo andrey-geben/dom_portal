@@ -333,6 +333,11 @@ class ScanMeterTests(TestCase):
         self.assertContains(response, "Снять прибор")
         self.assertContains(response, "Загрузить фото прибора")
         self.assertContains(response, "tesseract")
+        self.assertContains(response, 'id="cropControls"')
+        self.assertContains(response, 'id="brightness"')
+        self.assertContains(response, 'id="contrast"')
+        self.assertContains(response, 'id="threshold"')
+        self.assertContains(response, 'id="processed"')
 
     def test_meter_page_has_both_buttons(self):
         self.client.force_login(self.user)
