@@ -361,3 +361,30 @@ def my_ballot_pdf(request, pk):
     response = HttpResponse(content, content_type="application/pdf")
     response["Content-Disposition"] = f'inline; filename="ballot-{meeting.pk}.pdf"'
     return response
+
+
+@desk_required
+def desk_meeting_notify_max(request, pk):
+    """Приглашения жителям через MAX Bot API."""
+    from core.maxbot import meeting_invite_text, send_message
+
+    meeting = get_object_or_404(Meeting, pk=pk)
+    if request.method != "POST":
+        return redirect("desk_meeting", pk=meeting.pk)
+    if meeting.platform != Meeting.Platform.MAX:
+        messages.error(request, "Собрание проводится на другой платформе — приглашение отправьте сами.")
+        return redirect("desk_meeting", pk=meeting.pk)
+
+    text = meeting_invite_text(meeting)
+    sent = 0
+    for owner in meeting.eligible_owners():
+        person = owner["person"]
+        if not person.max_user_id:
+            continue
+        record = send_message(person, text)
+        if record.status == "sent":
+            sent += 1
+
+    log(request, "update", meeting, note=f"ОСС: приглашения в МАКС ({sent})")
+    messages.success(request, f"Приглашений отправлено: {sent}. Журнал — в админке, раздел «Сообщения в МАКС».")
+    return redirect("desk_meeting", pk=meeting.pk)

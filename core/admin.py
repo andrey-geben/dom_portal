@@ -9,6 +9,7 @@ from .models import (
     CommandLog,
     ConsentRecord,
     EsiaSettings,
+    MaxMessage,
     House,
     Ownership,
     Person,
@@ -253,4 +254,14 @@ class EsiaSettingsAdmin(admin.ModelAdmin):
         return not EsiaSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MaxMessage)
+class MaxMessageAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "person", "user_id", "status", "error")
+    list_filter = ("status",)
+    readonly_fields = ("person", "user_id", "text", "status", "error", "created_at")
+
+    def has_add_permission(self, request):
         return False

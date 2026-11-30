@@ -39,6 +39,15 @@ class House(models.Model):
     management_phone = models.CharField("телефон УК/ТСЖ", max_length=40, blank=True)
     management_email = models.EmailField("email УК/ТСЖ", blank=True)
     management_hours = models.CharField("часы работы", max_length=120, blank=True)
+    max_bot_token = models.CharField(
+        "токен бота МАКС", max_length=300, blank=True,
+        help_text="Токен из кабинета MAX для бизнеса. Хранится только на сервере.",
+    )
+    max_bot_enabled = models.BooleanField("отправлять уведомления в МАКС", default=False)
+    max_mock_mode = models.BooleanField(
+        "демо-режим МАКС", default=True,
+        help_text="Сообщения не уходят в MAX, а пишутся в журнал портала.",
+    )
     emergency_phone = models.CharField("аварийная служба УК", max_length=40, blank=True)
     latitude = models.DecimalField("широта", max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField("долгота", max_digits=9, decimal_places=6, null=True, blank=True)
@@ -146,6 +155,15 @@ class PortalSettings(models.Model):
     company_email = models.EmailField("email организации", blank=True)
     company_hours = models.CharField("часы работы", max_length=120, blank=True)
     company_address = models.CharField("адрес организации", max_length=200, blank=True)
+    max_bot_token = models.CharField(
+        "токен бота МАКС", max_length=300, blank=True,
+        help_text="Токен из кабинета MAX для бизнеса. Хранится только на сервере.",
+    )
+    max_bot_enabled = models.BooleanField("отправлять уведомления в МАКС", default=False)
+    max_mock_mode = models.BooleanField(
+        "демо-режим МАКС", default=True,
+        help_text="Сообщения не уходят в MAX, а пишутся в журнал портала.",
+    )
     emergency_phone = models.CharField(
         "аварийная служба",
         max_length=40,
@@ -270,6 +288,10 @@ class Person(models.Model):
         null=True,
         blank=True,
         help_text="Для старшего по подъезду — какой подъезд он курирует.",
+    )
+    max_user_id = models.BigIntegerField(
+        "MAX user_id", null=True, blank=True,
+        help_text="Идентификатор жителя в мессенджере МАКС для приглашений на собрания.",
     )
     esia_id = models.CharField(
         "идентификатор ЕСИА", max_length=100, blank=True, db_index=True,
@@ -626,3 +648,30 @@ def ownership_is_valid(ownership) -> bool:
     if ownership.verified_until and ownership.verified_until < date.today():
         return False
     return True
+
+
+class MaxMessage(models.Model):
+    """Журнал сообщений, отправленных жителям через МАКС."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "В очереди"
+        SENT = "sent", "Отправлено"
+        ERROR = "error", "Ошибка"
+
+    person = models.ForeignKey(
+        Person, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="max_messages", verbose_name="получатель",
+    )
+    user_id = models.BigIntegerField("MAX user_id", null=True, blank=True)
+    text = models.TextField("текст")
+    status = models.CharField("статус", max_length=8, choices=Status.choices, default=Status.QUEUED)
+    error = models.CharField("ошибка", max_length=300, blank=True)
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "сообщение в МАКС"
+        verbose_name_plural = "сообщения в МАКС"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.person or self.user_id}: {self.text[:40]}"

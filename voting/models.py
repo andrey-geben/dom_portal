@@ -1,4 +1,4 @@
-﻿"""Электронное голосование на общем собрании собственников (ОСС)."""
+"""Электронное голосование на общем собрании собственников (ОСС)."""
 from __future__ import annotations
 
 import hashlib
@@ -22,6 +22,12 @@ class Meeting(models.Model):
     class Source(models.TextChoices):
         PORTAL = "portal", "Создано в портале"
         GIS = "gis", "Импортировано из ГИС ЖКХ"
+
+    class Platform(models.TextChoices):
+        MAX = "max", "МАКС"
+        TELEMOST = "telemost", "Яндекс.Телемост"
+        ZOOM = "zoom", "Zoom"
+        OTHER = "other", "Другая платформа"
 
     class Form(models.TextChoices):
         IN_PERSON = "in_person", "Очное"
@@ -55,6 +61,14 @@ class Meeting(models.Model):
     opens_at = models.DateTimeField("начало голосования", null=True, blank=True)
     closes_at = models.DateTimeField("окончание голосования", null=True, blank=True)
 
+    platform = models.CharField(
+        "платформа видеосвязи", max_length=10, choices=Platform.choices, default=Platform.MAX,
+        help_text="МАКС — основной вариант; для другой платформы укажите название и ссылку.",
+    )
+    platform_name = models.CharField(
+        "название другой платформы", max_length=60, blank=True,
+        help_text="Заполняется, если выбрана «Другая платформа».",
+    )
     video_url = models.URLField(
         "ссылка на видеоконференцию", max_length=300, blank=True,
         help_text="Например, ссылка на комнату в МАКС, Яндекс.Телемост или Zoom.",

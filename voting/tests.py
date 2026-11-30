@@ -284,3 +284,52 @@ class GisSyncTests(TestCase):
         self.assertEqual(GisMessage.objects.filter(kind=GisMessage.Kind.MEETING).count(), 1)
         meeting.refresh_from_db()
         self.assertEqual(meeting.export_status, "sent")
+
+
+class MaxPlatformTests(TestCase):
+    def setUp(self):
+        from core.models import PortalSettings
+
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=60)
+        self.staff = get_user_model().objects.create_user(username="max_staff", is_staff=True)
+        self.user = get_user_model().objects.create_user(username="+79000000901")
+        self.person = Person.objects.create(
+            full_name="Максимов М. М.", phone="+7 900 000-09-01",
+            phone_normalized="+79000000901", user=self.user, max_user_id=555000111,
+        )
+        Ownership.objects.create(premise=self.premise, person=self.person, is_verified=True)
+        self.meeting = Meeting.objects.create(
+            house=self.house, title="Собрание в МАКС", form=Meeting.Form.VIDEO,
+            status=Meeting.Status.OPEN, video_url="https://max.ru/join/abc", video_code="4821",
+        )
+        AgendaItem.objects.create(meeting=self.meeting, order=1, title="Вопрос")
+        settings = PortalSettings.get()
+        settings.max_bot_enabled = True
+        settings.max_mock_mode = True
+        settings.save()
+
+    def test_default_platform_is_max(self):
+        self.assertEqual(self.meeting.platform, Meeting.Platform.MAX)
+
+    def test_notify_sends_to_max_users(self):
+        from core.models import MaxMessage
+
+        self.client.force_login(self.staff)
+        self.client.post(reverse("meeting_notify_max", args=[self.meeting.pk]))
+
+        record = MaxMessage.objects.get(person=self.person)
+        self.assertEqual(record.status, MaxMessage.Status.SENT)
+        self.assertIn("Собрание собственников", record.text)
+        self.assertIn("4821", record.text)
+
+    def test_other_platform_requires_manual_invite(self):
+        from core.models import MaxMessage
+
+        self.meeting.platform = Meeting.Platform.OTHER
+        self.meeting.platform_name = "Контур.Толк"
+        self.meeting.save()
+        self.client.force_login(self.staff)
+        self.client.post(reverse("meeting_notify_max", args=[self.meeting.pk]))
+
+        self.assertFalse(MaxMessage.objects.exists())

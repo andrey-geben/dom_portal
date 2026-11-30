@@ -15,6 +15,12 @@
   <div class="head-note">
     <a class="btn btn-small btn-ghost" href="{% url 'meeting_registry_pdf' meeting.pk %}" target="_blank">Реестр PDF</a>
     <a class="btn btn-small btn-ghost" href="{% url 'meeting_ballots_pdf' meeting.pk %}" target="_blank">Бюллетени PDF</a>
+    {% if meeting.platform == "max" %}
+      <form method="post" action="{% url 'meeting_notify_max' meeting.pk %}" style="display:inline">
+        {% csrf_token %}
+        <button class="btn btn-small" type="submit">Пригласить в МАКС</button>
+      </form>
+    {% endif %}
     {% if meeting.status == "closed" %}
       <a class="btn btn-small" href="{% url 'meeting_protocol_pdf' meeting.pk %}" target="_blank">Протокол PDF</a>
     {% endif %}
@@ -31,7 +37,22 @@
   проголосовало: <b>{{ voted_count }}</b> ({{ voted_weight|floatformat:1 }} м²).
 </section>
 
-'{% if meeting.video_url %}
+'{% if meeting.platform == "max" %}
+  <section class="hint-card">
+    <b>Как провести собрание в МАКС.</b>
+    <ol class="max-guide">
+      <li>Откройте МАКС и создайте видеоконференцию (кнопка «Видеозвонок» в чате дома или в разделе звонков).</li>
+      <li>Включите «Зал ожидания» — так вы контролируете, кто подключается, и включите запись, если нужен архив.</li>
+      <li>Скопируйте ссылку на встречу и вставьте в поле «Ссылка на видеоконференцию».</li>
+      <li>Задайте короткий код конференции — назовите его участникам в эфире; по коду портал отметит участие.</li>
+      <li>Отправьте приглашение кнопкой «Пригласить в МАКС» — портал разошлёт его жителям с привязанным МАКС.</li>
+      <li>Голосование, кворум, протокол и бюллетени — в портале; итоги выгружаются в ГИС ЖКХ.</li>
+    </ol>
+    <div class="muted">Создание самой видеокомнаты через API МАКС недоступно — она создаётся в приложении, портал хранит ссылку и ведёт юридическую часть.</div>
+  </section>
+{% endif %}
+
+{% if meeting.video_url %}
   <section class="hint-card">
     <b>Видеоконференция:</b> <a href="{{ meeting.video_url }}" target="_blank" rel="noopener">{{ meeting.video_url }}</a>
     {% if meeting.video_note %}<div class="muted">{{ meeting.video_note }}</div>{% endif %}

@@ -15,5 +15,6 @@ urlpatterns = [
     path("my/voting/<int:pk>/join/", views.my_meeting_join, name="my_meeting_join"),
     path("voting/<int:pk>/protocol.pdf", views.protocol_pdf, name="meeting_protocol_pdf"),
     path("desk/meetings/<int:pk>/ballots.pdf", views.meeting_ballots_pdf, name="meeting_ballots_pdf"),
+    path("desk/meetings/<int:pk>/notify-max/", views.desk_meeting_notify_max, name="meeting_notify_max"),
     path("my/voting/<int:pk>/ballot.pdf", views.my_ballot_pdf, name="my_ballot_pdf"),
 ]

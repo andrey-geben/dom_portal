@@ -8,7 +8,7 @@ from .models import AgendaItem, Meeting
 class MeetingForm(forms.ModelForm):
     class Meta:
         model = Meeting
-        fields = ["title", "form", "initiator", "opens_at", "closes_at", "video_url", "video_note", "video_code", "decision_note"]
+        fields = ["title", "form", "initiator", "opens_at", "closes_at", "platform", "platform_name", "video_url", "video_note", "video_code", "decision_note"]
         widgets = {
             "title": forms.TextInput(attrs={"class": "input"}),
             "form": forms.Select(attrs={"class": "input"}),
@@ -16,6 +16,8 @@ class MeetingForm(forms.ModelForm):
             "video_url": forms.URLInput(attrs={"class": "input", "placeholder": "https://..."}),
             "video_note": forms.TextInput(attrs={"class": "input", "placeholder": "Подключение в 19:00"}),
             "video_code": forms.TextInput(attrs={"class": "input", "placeholder": "Например 4821"}),
+            "platform": forms.Select(attrs={"class": "input"}),
+            "platform_name": forms.TextInput(attrs={"class": "input", "placeholder": "Контур.Толк, VK Звонки"}),
             "opens_at": forms.DateTimeInput(attrs={"class": "input", "type": "datetime-local"}),
             "closes_at": forms.DateTimeInput(attrs={"class": "input", "type": "datetime-local"}),
             "decision_note": forms.Textarea(attrs={"class": "input", "rows": 3}),
