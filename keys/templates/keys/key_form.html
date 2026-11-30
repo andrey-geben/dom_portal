@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}{% if key %}Ключ {{ key.code }}{% else %}Новый ключ{% endif %}{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_keys' %}">← Ключи</a></div>
+    <h1>{% if key %}Ключ {{ key.code }}: {{ key.title }}{% else %}Новый ключ{% endif %}</h1>
+    <div class="sub">
+      {% if key %}{{ key.get_kind_display }} · {{ key.get_status_display }}{% else %}Заполните карточку ключа{% endif %}
+    </div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<form method="post" class="stack-form">
+  {% csrf_token %}
+  <section class="card">
+    {% for field in form %}
+      <div class="form-row">
+        <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="muted field-help">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+  </section>
+  <div class="head-note">
+    <button class="btn" type="submit">Сохранить</button>
+    <a class="btn btn-ghost" href="{% url 'desk_keys' %}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

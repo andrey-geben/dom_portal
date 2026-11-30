@@ -52,6 +52,7 @@ urlpatterns = [
     path("", include("acts.urls")),
     path("", include("voting.urls")),
     path("", include("chat.urls")),
+    path("", include("keys.urls")),
     path("admin/", admin.site.urls),
 ]
 

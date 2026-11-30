@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Ключ {{ key.code }}{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_keys' %}">← Ключи</a></div>
+    <h1>{{ key.code }} · {{ key.title }}</h1>
+    <div class="sub">
+      {{ key.get_kind_display }} · копий: {{ key.copies }} · {{ key.get_status_display }}
+      {% if key.storage_place %}· {{ key.storage_place.name }}{% endif %}
+    </div>
+  </div>
+  <div class="head-note">
+    <a class="btn btn-small btn-ghost" href="{% url 'desk_key_edit' key.pk %}">Редактировать</a>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{% if key.status == "storage" %}
+  <section class="card">
+    <h2>Выдать ключ</h2>
+    <form method="post" action="{% url 'desk_key_issue' key.pk %}" class="stack-form">
+      {% csrf_token %}
+      <div class="form-grid">
+        {% for field in form %}
+          <div class="form-row">
+            <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <button class="btn" type="submit">Выдать под запись</button>
+    </form>
+  </section>
+{% elif key.status == "issued" %}
+  <section class="hint-card warning">
+    <b>Ключ выдан.</b>
+    {% if key.current_issue %}
+      {{ key.current_issue.issued_to }} · {{ key.current_issue.issued_at|date:"d.m.Y H:i" }}
+      {% if key.current_issue.planned_return_at %}· вернуть до {{ key.current_issue.planned_return_at|date:"d.m.Y H:i" }}{% endif %}
+      {% if key.current_issue.is_overdue %}<span class="text-warn">· срок истёк</span>{% endif %}
+    {% endif %}
+    <form method="post" action="{% url 'desk_key_return' key.pk %}" class="inline-form" style="margin-top:10px">
+      {% csrf_token %}
+      <input class="input input-small" name="comment" placeholder="Состояние ключа, примечание">
+      <button class="btn btn-small" type="submit">Принять возврат</button>
+    </form>
+  </section>
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead><tr><th>Кому</th><th>Организация</th><th>Цель</th><th>Выдан</th><th>Плановый возврат</th><th>Возвращён</th><th>Кто выдал</th></tr></thead>
+    <tbody>
+      {% for issue in issues %}
+      <tr>
+        <td>{{ issue.issued_to }}</td>
+        <td>{{ issue.organization|default:"—" }}</td>
+        <td>{{ issue.purpose|default:"—" }}</td>
+        <td>{{ issue.issued_at|date:"d.m.Y H:i" }}</td>
+        <td>{% if issue.planned_return_at %}{{ issue.planned_return_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+        <td>{% if issue.returned_at %}{{ issue.returned_at|date:"d.m.Y H:i" }}{% else %}<span class="text-warn">не возвращён</span>{% endif %}</td>
+        <td>{% if issue.issued_by %}{{ issue.issued_by.get_username }}{% else %}—{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="muted">Выдач не было</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

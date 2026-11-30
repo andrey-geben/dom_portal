@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "acts",
     "voting",
     "chat",
+    "keys",
     "video",
     "giszhkh",
     "django.contrib.staticfiles",

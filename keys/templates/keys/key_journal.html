@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Журнал ключей {{ month|stringformat:"02d" }}.{{ year }}{% endblock %}
+
+{% block content %}
+<section class="head-row no-print">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_keys' %}">← Ключи</a></div>
+    <h1>Журнал учёта ключей</h1>
+    <div class="sub">Выдача и возврат за {{ month|stringformat:"02d" }}.{{ year }}.</div>
+  </div>
+  <div class="head-note">
+    <form method="get" class="journal-filter">
+      <input class="input input-small" type="number" name="year" value="{{ year }}" min="2000" max="2100">
+      <input class="input input-small" type="number" name="month" value="{{ month }}" min="1" max="12">
+      <button class="btn btn-small" type="submit">Показать</button>
+    </form>
+    <a class="btn btn-small" href="?year={{ year }}&month={{ month }}&format=pdf" target="_blank">Скачать PDF</a>
+    <button class="btn btn-small btn-ghost" type="button" onclick="window.print()">Печать</button>
+  </div>
+</section>
+
+<section class="print-doc">
+  <h1>Журнал учёта выдачи и возврата ключей от общего имущества</h1>
+  <p class="print-sub">{{ house }} · {{ month|stringformat:"02d" }}.{{ year }} г. · записей: {{ issues|length }}</p>
+
+  <table class="print-table">
+    <thead>
+      <tr><th>№</th><th>Ключ</th><th>Назначение</th><th>Кому выдан</th><th>Цель</th><th>Выдан</th><th>Плановый возврат</th><th>Возвращён</th></tr>
+    </thead>
+    <tbody>
+      {% for issue in issues %}
+      <tr>
+        <td>{{ issue.pk }}</td>
+        <td>{{ issue.key.code }}</td>
+        <td>{{ issue.key.title }}</td>
+        <td>{{ issue.issued_to }}{% if issue.organization %}, {{ issue.organization }}{% endif %}</td>
+        <td>{{ issue.purpose|default:"—" }}</td>
+        <td>{{ issue.issued_at|date:"d.m.Y H:i" }}</td>
+        <td>{% if issue.planned_return_at %}{{ issue.planned_return_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+        <td>{% if issue.returned_at %}{{ issue.returned_at|date:"d.m.Y H:i" }}{% else %}не возвращён{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8">Записей за период нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p class="print-hash">
+    Ключи хранятся в запираемом месте, закреплённом за ответственным лицом. Выдача производится
+    под запись с указанием цели и срока возврата; передача третьим лицам запрещена.
+    Инвентаризация — не реже раза в год и при смене ответственного.
+  </p>
+
+  <p class="journal-sign">
+    Ответственный за хранение ключей: ______________________ / ____________________<br>
+    Дата: «____» ______________ 20___ г.
+  </p>
+</section>
+
+<style>@media print { .no-print { display: none !important; } .print-doc { max-width: none; } }</style>
+{% endblock %}

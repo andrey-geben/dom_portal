@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Реестр ключей · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Ключи от общего имущества</h1>
+    <div class="sub">Реестр, места хранения и журнал выдачи / возврата.</div>
+  </div>
+  <div class="head-note">
+    <a class="btn btn-small" href="{% url 'desk_key_new' %}">Добавить ключ</a>
+    <a class="btn btn-small btn-ghost" href="{% url 'desk_storages' %}">Места хранения</a>
+    <a class="btn btn-small btn-ghost" href="{% url 'key_journal' %}">Журнал</a>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="hint-card">
+  Всего: <b>{{ stats.total }}</b> · на хранении: <b>{{ stats.storage }}</b> ·
+  выдано: <b>{{ stats.issued }}</b> · утеряно: <b>{{ stats.lost }}</b> ·
+  просрочен возврат: <b class="text-warn">{{ stats.overdue }}</b>
+</section>
+
+{% if overdue %}
+  <section class="hint-card warning">
+    <b>Просрочен возврат:</b>
+    {% for issue in overdue %}
+      {{ issue.key.code }} — {{ issue.issued_to }} (до {{ issue.planned_return_at|date:"d.m.Y H:i" }}){% if not forloop.last %}; {% endif %}
+    {% endfor %}
+  </section>
+{% endif %}
+
+<form method="get" class="inline-form" style="margin-bottom:14px">
+  <input class="input input-small" name="q" value="{{ query }}" placeholder="Код или назначение">
+  <select class="input input-small" name="status">
+    <option value="">Все статусы</option>
+    {% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select class="input input-small" name="kind">
+    <option value="">Все виды</option>
+    {% for value, label in kinds %}<option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-small" type="submit">Показать</button>
+</form>
+
+<section class="table-card">
+  <table class="meters">
+    <thead><tr><th>Код</th><th>Назначение</th><th>Вид</th><th>Копий</th><th>Место хранения</th><th>Ответственный</th><th>Статус</th></tr></thead>
+    <tbody>
+      {% for key in keys %}
+      <tr>
+        <td><a href="{% url 'desk_key' key.pk %}">{{ key.code }}</a></td>
+        <td>{{ key.title }}</td>
+        <td>{{ key.get_kind_display }}</td>
+        <td>{{ key.copies }}</td>
+        <td>{% if key.storage_place %}{{ key.storage_place.name }}{% else %}<span class="text-warn">не указано</span>{% endif %}</td>
+        <td>{% if key.responsible %}{{ key.responsible.full_name }}{% else %}—{% endif %}</td>
+        <td>
+          <span class="chip chip-work">{{ key.get_status_display }}</span>
+          {% if key.has_overdue %}<span class="chip chip-warn">просрочен</span>{% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="muted">Ключей в реестре нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="hint-card">
+  <b>Требования к хранению.</b> Ключи от помещений общего имущества хранятся в запираемом месте,
+  закреплённом за ответственным лицом. Выдача — только под запись в журнале с целью и сроком возврата;
+  передача третьим лицам запрещена. Инвентаризация — не реже раза в год и при смене ответственного.
+  Журнал ведётся в электронной форме и выгружается для проверок.
+</section>
+{% endblock %}

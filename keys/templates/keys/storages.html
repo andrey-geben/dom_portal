@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Места хранения ключей{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_keys' %}">← Ключи</a></div>
+    <h1>Места хранения ключей</h1>
+    <div class="sub">Сейфы, шкафы и помещения, закреплённые за ответственными лицами.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="card">
+  <h2>Добавить место хранения</h2>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    <div class="form-grid">
+      {% for field in form %}
+        <div class="form-row">
+          <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <button class="btn" type="submit">Сохранить</button>
+  </form>
+</section>
+
+<section class="table-card">
+  <table class="meters">
+    <thead><tr><th>Название</th><th>Где находится</th><th>Ответственный</th><th>Запирается</th><th>Ключей</th></tr></thead>
+    <tbody>
+      {% for storage in storages %}
+      <tr>
+        <td>{{ storage.name }}</td>
+        <td>{{ storage.location|default:"—" }}</td>
+        <td>{% if storage.responsible %}{{ storage.responsible.full_name }}{% else %}—{% endif %}</td>
+        <td>{% if storage.is_locked %}да{% else %}нет{% endif %}</td>
+        <td>{{ storage.keys_count }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="muted">Мест хранения нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
