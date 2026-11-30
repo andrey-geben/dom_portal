@@ -1073,3 +1073,7 @@ body {
 .poll-bar > span { display: block; height: 100%; background: var(--accent); }
 .inline-form { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .appeal-block { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+
+/* ЖК-режим распознавания */
+.lcd-toggle { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin: 10px 0 4px; color: var(--muted); }
+.lcd-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Снять показание · {{ meter.serial }}{% endblock %}
 
@@ -82,6 +82,10 @@
     <div class="scan-candidates" id="candidates"></div>
     <button class="btn btn-wide" type="button" id="recognize" disabled>Распознать цифры</button>
     <button class="btn btn-wide btn-ghost" type="button" id="recognizeServer" disabled>Распознать на сервере</button>
+    <label class="lcd-toggle">
+      <input type="checkbox" id="lcdMode">
+      ЖК-дисплей (слабый контраст, подсветка)
+    </label>
 
     <form method="post" action="{% url 'submit_reading' %}" class="stack-form">
       {% csrf_token %}
@@ -577,6 +581,7 @@
       canvas.toBlob(function (blob) {
         const form = new FormData();
         form.append("photo", blob, "reading.jpg");
+        form.append("mode", document.getElementById("lcdMode").checked ? "lcd" : "auto");
 
         fetch("/api/ocr/reading/", {
           method: "POST",

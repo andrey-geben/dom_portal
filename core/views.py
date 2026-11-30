@@ -553,8 +553,12 @@ def api_ocr_reading(request):
     if upload.size > 8 * 1024 * 1024:
         return JsonResponse({"ok": False, "error": "Файл больше 8 МБ."}, status=400)
 
+    mode = request.POST.get("mode", "auto")
+    if mode not in ("auto", "lcd"):
+        mode = "auto"
+
     try:
-        result = ocr_module.recognize(upload.read())
+        result = ocr_module.recognize(upload.read(), mode)
     except ocr_module.OcrUnavailable as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=503)
     except Exception as exc:  # noqa: BLE001
