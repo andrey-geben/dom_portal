@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Акты на подпись · Кабинет{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_meters' %}">← Кабинет</a></div>
+    <h1>Акты выполненных работ</h1>
+    <div class="sub">Акты, где вы выступаете представителем собственников по соглашению о ПЭП.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{% if not person %}
+  <section class="empty">
+    <h1>Кабинет не привязан</h1>
+    <p>Обратитесь в правление: для подписания актов нужна карточка представителя собственников.</p>
+  </section>
+{% else %}
+  <section class="table-card">
+    <table class="meters">
+      <thead>
+        <tr><th>Акт</th><th>Период</th><th>Сумма</th><th>Статус</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for act in acts %}
+        <tr>
+          <td>№ {{ act.number }}</td>
+          <td>{{ act.period|date:"m.Y" }}</td>
+          <td>{{ act.total|floatformat:2 }} ₽</td>
+          <td><span class="chip chip-work">{{ act.get_status_display }}</span></td>
+          <td>
+            <a class="btn btn-small btn-ghost" href="{% url 'act_print' act.pk %}" target="_blank">Посмотреть</a>
+            {% if act.status == "signing" %}
+              <a class="btn btn-small" href="{% url 'my_act_sign' act.pk %}">Подписать</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="muted">Актов на подпись пока нет</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% if not agreement or not agreement.is_ready %}
+    <section class="hint-card warning">
+      <b>Соглашение о ПЭП не оформлено.</b> Подписание станет доступно после оформления соглашения правлением.
+    </section>
+  {% endif %}
+{% endif %}
+{% endblock %}

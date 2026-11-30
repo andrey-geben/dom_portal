@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Подписание акта № {{ act.number }}{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_acts' %}">← Акты</a></div>
+    <h1>Подписание акта № {{ act.number }}</h1>
+    <div class="sub">{{ act.period|date:"m.Y" }} · {{ act.contractor_name }}</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead><tr><th>№</th><th>Вид работ</th><th>Объём</th><th>Сумма</th></tr></thead>
+    <tbody>
+      {% for item in act.items.all %}
+      <tr>
+        <td>{{ item.order }}</td>
+        <td>{{ item.title }}</td>
+        <td>{{ item.quantity|floatformat:"-3" }} {{ item.unit }}</td>
+        <td>{{ item.sum|floatformat:2 }} ₽</td>
+      </tr>
+      {% endfor %}
+      <tr><td colspan="3"><b>Итого</b></td><td><b>{{ act.total|floatformat:2 }} ₽</b></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Простая электронная подпись</h2>
+  <p class="muted">
+    Код подписания пришёл вам на email или передан правлением. Введите его — акт будет подписан,
+    а дата, время и контрольная сумма документа сохранятся.
+  </p>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    <div class="form-row">
+      <label class="field-label" for="code">Код подписания</label>
+      <input class="input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="6" placeholder="000000" required>
+    </div>
+    <button class="btn btn-wide" type="submit">Подписать акт</button>
+  </form>
+  <p class="muted">Подписывая, вы подтверждаете, что работы приняты, и действуете по соглашению об использовании ПЭП.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Акты выполненных работ · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Панель правления</a></div>
+    <h1>Акты выполненных работ</h1>
+    <div class="sub">Форма по приказу Минстроя № 761/пр, подписание простой электронной подписью.</div>
+  </div>
+  <div class="head-note">
+    <a class="btn btn-small" href="{% url 'desk_act_new' %}">Новый акт</a>
+    <a class="btn btn-small btn-ghost" href="{% url 'desk_agreement' %}">Соглашение о ПЭП</a>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{% if agreement and agreement.is_ready %}
+  <section class="hint-card">
+    <b>Соглашение действует.</b> № {{ agreement.number }} от {{ agreement.signed_on|date:"d.m.Y" }},
+    представитель — {{ agreement.representative.full_name }}.
+  </section>
+{% else %}
+  <section class="hint-card warning">
+    <b>Соглашение о ПЭП не оформлено.</b> Подписание актов жителем недоступно, пока не заполнены
+    номер, дата и представитель собственников и не включён признак «действует».
+    <a href="{% url 'desk_agreement' %}">Оформить соглашение →</a>
+  </section>
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead>
+      <tr><th>Акт</th><th>Период</th><th>Сумма</th><th>Представитель</th><th>Статус</th><th>Подписи</th></tr>
+    </thead>
+    <tbody>
+      {% for act in acts %}
+      <tr>
+        <td><a href="{% url 'desk_act' act.pk %}">№ {{ act.number }}</a></td>
+        <td>{{ act.period|date:"m.Y" }}</td>
+        <td>{{ act.total|floatformat:2 }} ₽</td>
+        <td>{% if act.representative %}{{ act.representative.full_name }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td><span class="chip chip-work">{{ act.get_status_display }}</span></td>
+        <td>{{ act.signatures.count }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">Актов пока нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

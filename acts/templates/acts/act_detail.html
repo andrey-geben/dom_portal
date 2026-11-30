@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Акт № {{ act.number }} · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_acts' %}">← Акты</a></div>
+    <h1>Акт № {{ act.number }}</h1>
+    <div class="sub">
+      {{ act.period|date:"m.Y" }} · {{ act.house }} · {{ act.get_status_display }}
+    </div>
+  </div>
+  <div class="head-note">
+    <a class="btn btn-small btn-ghost" href="{% url 'act_print' act.pk %}" target="_blank">Печать</a>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{% if debug_code %}
+  <section class="hint-card warning">
+    <b>Код подписания для представителя:</b> <code>{{ debug_code }}</code>.
+    Передайте его жителю — он введёт код в кабинете на странице акта.
+  </section>
+{% endif %}
+
+{% if not agreement or not agreement.is_ready %}
+  <section class="hint-card warning">
+    <b>Без соглашения о ПЭП подписание не откроется.</b>
+    <a href="{% url 'desk_agreement' %}">Оформить соглашение →</a>
+  </section>
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead>
+      <tr><th>№</th><th>Вид работ</th><th>Ед.</th><th>Объём</th><th>Цена</th><th>Сумма</th></tr>
+    </thead>
+    <tbody>
+      {% for item in act.items.all %}
+      <tr>
+        <td>{{ item.order }}</td>
+        <td>{{ item.title }}</td>
+        <td>{{ item.unit }}</td>
+        <td>{{ item.quantity|floatformat:"-3" }}</td>
+        <td>{{ item.price|floatformat:2 }}</td>
+        <td>{{ item.sum|floatformat:2 }} ₽</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">Работы не добавлены</td></tr>
+      {% endfor %}
+      <tr>
+        <td colspan="5"><b>Итого</b></td>
+        <td><b>{{ act.total|floatformat:2 }} ₽</b></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Подписание</h2>
+  <p class="muted">
+    Представитель собственников: {% if act.representative %}{{ act.representative.full_name }}{% else %}не выбран{% endif %}.
+  </p>
+
+  <div class="head-note">
+    {% if act.status == "draft" %}
+      <a class="btn btn-small" href="{% url 'desk_act_edit' act.pk %}">Редактировать</a>
+      <form method="post" action="{% url 'desk_act_send' act.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-small" type="submit">Отправить на подписание</button>
+      </form>
+    {% endif %}
+    {% if act.status == "signing" %}
+      <form method="post" action="{% url 'desk_act_send' act.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-small btn-ghost" type="submit">Выпустить новый код</button>
+      </form>
+    {% endif %}
+    <form method="post" action="{% url 'desk_act_sign_contractor' act.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-small btn-ghost" type="submit">Подписать от УК</button>
+    </form>
+  </div>
+
+  {% if act.signatures.all %}
+    <ul class="sign-list">
+      {% for signature in act.signatures.all %}
+        <li>
+          <b>{{ signature.get_role_display }}</b> —
+          {% if signature.person %}{{ signature.person.full_name }}{% else %}—{% endif %},
+          {{ signature.signed_at|date:"d.m.Y H:i" }}, ПЭП,
+          контрольная сумма <code>{{ signature.document_hash|slice:":12" }}…</code>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if act.document_hash %}
+    <p class="muted">Контрольная сумма документа: <code>{{ act.document_hash }}</code></p>
+  {% endif %}
+</section>
+{% endblock %}

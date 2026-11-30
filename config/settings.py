@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "tickets",
     "inspections",
     "reports",
+    "acts",
     "video",
     "giszhkh",
     "django.contrib.staticfiles",

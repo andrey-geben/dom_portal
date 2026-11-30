@@ -1024,3 +1024,24 @@ body {
   border: 1px solid var(--ink);
   display: block;
 }
+
+/* Акты выполненных работ */
+.hint-card.warning { border-color: #a51c1d; background: #fdf0ec; }
+.card { background: var(--paper); border: 2px solid var(--ink); padding: 18px; margin-bottom: 16px; }
+.card h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .05em; }
+.field-help { font-size: 11.5px; margin-top: 4px; }
+.sign-list { list-style: none; padding: 0; margin: 12px 0 0; }
+.sign-list li { padding: 6px 0; border-bottom: 1px dashed #d8c9ab; font-size: 13px; }
+.print-doc { max-width: 820px; margin: 0 auto; }
+.print-doc h1 { font-size: 20px; text-align: center; margin-bottom: 6px; }
+.print-sub { text-align: center; color: #6b6157; margin-bottom: 22px; }
+.print-table, .print-sign { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 12.5px; }
+.print-table th, .print-table td, .print-sign th, .print-sign td {
+  border: 1px solid #1c1713; padding: 6px 8px; text-align: left; vertical-align: top;
+}
+.print-table th, .print-sign th { background: #f0e6d2; }
+.print-hash { font-size: 11.5px; color: #6b6157; word-break: break-all; margin-top: 24px; }
+@media print {
+  .print-doc { max-width: none; }
+  .print-doc h1 { font-size: 16pt; }
+}

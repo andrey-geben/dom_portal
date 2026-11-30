@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Акт № {{ act.number }} от {{ act.period|date:"m.Y" }}{% endblock %}
+
+{% block content %}
+<section class="print-doc">
+  <h1>Акт № {{ act.number }} приёмки работ по содержанию и текущему ремонту общего имущества</h1>
+  <p class="print-sub">
+    {{ house }} · {{ act.period|date:"m" }} {{ month_name }} {{ act.period|date:"Y" }} г.
+  </p>
+
+  <p>
+    <b>Исполнитель:</b> {{ act.contractor_name }}{% if act.contractor_inn %}, ИНН {{ act.contractor_inn }}{% endif %}.
+  </p>
+  <p>
+    <b>Представитель собственников:</b>
+    {% if act.representative %}{{ act.representative.full_name }}{% else %}—{% endif %}.
+  </p>
+
+  <table class="print-table">
+    <thead>
+      <tr><th>№</th><th>Вид работ</th><th>Ед.</th><th>Объём</th><th>Цена, ₽</th><th>Сумма, ₽</th></tr>
+    </thead>
+    <tbody>
+      {% for item in act.items.all %}
+      <tr>
+        <td>{{ item.order }}</td>
+        <td>{{ item.title }}</td>
+        <td>{{ item.unit }}</td>
+        <td>{{ item.quantity|floatformat:"-3" }}</td>
+        <td>{{ item.price|floatformat:2 }}</td>
+        <td>{{ item.sum|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+      <tr>
+        <td colspan="5"><b>Итого</b></td>
+        <td><b>{{ act.total|floatformat:2 }}</b></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    Работы выполнены в полном объёме и приняты без замечаний{% if act.comment %}. Замечания: {{ act.comment }}{% endif %}.
+  </p>
+
+  <h2>Подписи сторон</h2>
+  <table class="print-sign">
+    <tr><th>Сторона</th><th>Подпись</th><th>Дата</th></tr>
+    <tr>
+      <td>Управляющая организация</td>
+      <td>{% for s in signatures %}{% if s.role == "contractor" %}ПЭП, контрольная сумма {{ s.document_hash|slice:":12" }}…{% endif %}{% empty %}—{% endfor %}</td>
+      <td>{% for s in signatures %}{% if s.role == "contractor" %}{{ s.signed_at|date:"d.m.Y H:i" }}{% endif %}{% endfor %}</td>
+    </tr>
+    <tr>
+      <td>Представитель собственников</td>
+      <td>{% for s in signatures %}{% if s.role == "resident" %}ПЭП, контрольная сумма {{ s.document_hash|slice:":12" }}…{% endif %}{% empty %}—{% endfor %}</td>
+      <td>{% for s in signatures %}{% if s.role == "resident" %}{{ s.signed_at|date:"d.m.Y H:i" }}{% endif %}{% endfor %}</td>
+    </tr>
+  </table>
+
+  {% if act.document_hash %}
+    <p class="print-hash">
+      Контрольная сумма документа (SHA-256): {{ act.document_hash }}<br>
+      Подписано простой электронной подписью в соответствии с Федеральным законом № 63-ФЗ.
+    </p>
+  {% else %}
+    <p class="print-hash">Документ не подписан.</p>
+  {% endif %}
+</section>
+{% endblock %}

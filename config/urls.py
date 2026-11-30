@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 from core import views as core_views
 from inspections import views as inspection_views
@@ -43,6 +43,7 @@ urlpatterns = [
     path("verification/", meter_views.verification, name="verification"),
     path("export/", meter_views.export_page, name="export_page"),
     path("export/readings.xlsx", meter_views.export_readings, name="export_readings"),
+    path("", include("acts.urls")),
     path("admin/", admin.site.urls),
 ]
 

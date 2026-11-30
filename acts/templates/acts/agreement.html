@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Соглашение о ПЭП · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_acts' %}">← Акты</a></div>
+    <h1>Соглашение об электронной подписи</h1>
+    <div class="sub">Основание для подписания актов простой электронной подписью — ст. 6 закона № 63-ФЗ.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="hint-card">
+  Пока соглашение не заполнено и не отмечено как действующее, кнопка отправки акта на подписание
+  блокируется: без соглашения ПЭП юридической силы не имеет.
+</section>
+
+<form method="post" class="stack-form">
+  {% csrf_token %}
+  <section class="card">
+    <h2>Реквизиты соглашения</h2>
+    {% for field in form %}
+      <div class="form-row">
+        <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="muted field-help">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+  </section>
+
+  <div class="head-note">
+    <button class="btn" type="submit">Сохранить соглашение</button>
+    <a class="btn btn-ghost" href="{% url 'desk_acts' %}">К актам</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}{% if act %}Акт № {{ act.number }}{% else %}Новый акт{% endif %} · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_acts' %}">← Акты</a></div>
+    <h1>{% if act %}Акт № {{ act.number }}{% else %}Новый акт{% endif %}</h1>
+    <div class="sub">Заполните работы — каждая строка попадает в акт.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<form method="post" class="stack-form">
+  {% csrf_token %}
+
+  <section class="card">
+    <h2>Реквизиты акта</h2>
+    {% for field in form %}
+      <div class="form-row">
+        <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="muted field-help">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>Работы</h2>
+    {{ formset.management_form }}
+    <table class="meters">
+      <thead>
+        <tr><th>№</th><th>Вид работ</th><th>Ед.</th><th>Объём</th><th>Цена, ₽</th><th>Удалить</th></tr>
+      </thead>
+      <tbody>
+        {% for item_form in formset %}
+        <tr>
+          {{ item_form.id }}
+          <td>{{ item_form.order }}</td>
+          <td>{{ item_form.title }}</td>
+          <td>{{ item_form.unit }}</td>
+          <td>{{ item_form.quantity }}</td>
+          <td>{{ item_form.price }}</td>
+          <td>{% if item_form.instance.pk %}{{ item_form.DELETE }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% for error in formset.non_form_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  </section>
+
+  <div class="head-note">
+    <button class="btn" type="submit">Сохранить</button>
+    <a class="btn btn-ghost" href="{% url 'desk_acts' %}">Отмена</a>
+  </div>
+</form>
+{% endblock %}
