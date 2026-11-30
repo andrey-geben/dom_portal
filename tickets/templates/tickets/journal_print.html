@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Журнал заявок {{ month|stringformat:"02d" }}.{{ year }}{% endblock %}
+
+{% block content %}
+<section class="head-row no-print">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_tickets' %}">← Заявки</a></div>
+    <h1>Журнал заявок АДС</h1>
+    <div class="sub">Печатная форма за {{ month|stringformat:"02d" }}.{{ year }} — для проверок и архива.</div>
+  </div>
+  <div class="head-note">
+    <form method="get" class="journal-filter">
+      <input class="input input-small" type="number" name="year" value="{{ year }}" min="2000" max="2100" aria-label="Год">
+      <input class="input input-small" type="number" name="month" value="{{ month }}" min="1" max="12" aria-label="Месяц">
+      <button class="btn btn-small" type="submit">Показать</button>
+    </form>
+    <a class="btn btn-small" href="?year={{ year }}&month={{ month }}&format=pdf" target="_blank">Скачать PDF</a>
+    <button class="btn btn-small btn-ghost" type="button" onclick="window.print()">Печать</button>
+  </div>
+</section>
+
+<section class="print-doc journal-doc">
+  <h1>Журнал заявок аварийно-диспетчерской службы</h1>
+  <p class="print-sub">{{ house }} · {{ month|stringformat:"02d" }}.{{ year }} г. · заявок: {{ tickets|length }}</p>
+
+  <table class="print-table journal-table">
+    <thead>
+      <tr>
+        <th>№</th><th>Дата и время</th><th>Заявитель</th><th>Содержание</th>
+        <th>Характер</th><th>Решение</th><th>Срок</th><th>Исполнитель</th><th>Статус</th><th>Закрыта</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ticket in tickets %}
+      <tr>
+        <td>{{ ticket.number|default:ticket.pk }}</td>
+        <td>{{ ticket.created_at|date:"d.m.Y H:i" }}</td>
+        <td>{{ ticket.author.full_name }}</td>
+        <td>{{ ticket.title }}{% if ticket.description %}<div class="muted small">{{ ticket.description|truncatechars:120 }}</div>{% endif %}</td>
+        <td>{{ ticket.get_category_display }}</td>
+        <td>{{ ticket.resolution|default:"—"|truncatechars:120 }}</td>
+        <td>{{ ticket.due_at|date:"d.m.Y H:i"|default:"—" }}</td>
+        <td>{{ ticket.assigned_to|default:"—" }}</td>
+        <td>{{ ticket.get_status_display }}</td>
+        <td>{{ ticket.closed_at|date:"d.m.Y H:i"|default:"—" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="10">Заявок за период нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p class="print-hash">
+    Журнал ведётся в электронной форме в информационной системе управляющей организации
+    (п. 17(1) Правил № 416). Записи фиксируются автоматически с датой и временем, изменения статусов
+    сохраняются в журнале событий. При проверке журнал выгружается в печатной форме с нумерацией
+    страниц и подписью ответственного лица.
+  </p>
+
+  <p class="journal-sign">
+    Ответственный за ведение журнала: ______________________ / ____________________<br>
+    Дата: «____» ______________ 20___ г.
+  </p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<style>
+  @media print {
+    .no-print { display: none !important; }
+    .journal-table { font-size: 8.5pt; }
+    .print-doc { max-width: none; }
+    @page { size: A4 landscape; margin: 10mm; }
+  }
+  .journal-table th, .journal-table td { font-size: 11.5px; }
+  .journal-filter { display: inline-flex; gap: 6px; align-items: center; }
+  .print-sub { margin-bottom: 14px; }
+</style>
+{% endblock %}

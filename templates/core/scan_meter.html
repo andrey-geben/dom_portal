@@ -81,6 +81,7 @@
     <div class="scan-status" id="status">Выберите фото — покажем распознанные цифры.</div>
     <div class="scan-candidates" id="candidates"></div>
     <button class="btn btn-wide" type="button" id="recognize" disabled>Распознать цифры</button>
+    <button class="btn btn-wide btn-ghost" type="button" id="recognizeServer" disabled>Распознать на сервере</button>
 
     <form method="post" action="{% url 'submit_reading' %}" class="stack-form">
       {% csrf_token %}
@@ -197,6 +198,7 @@
           controls.hidden = false;
           refreshPreview();
           button.disabled = false;
+          serverButton.disabled = false;
           setStatus("Рамка стоит на табло. Поправьте её и нажмите «Распознать цифры».", false);
         });
       };
@@ -511,8 +513,7 @@
       });
     }
 
-    button.addEventListener("click", async function () {
-      if (typeof Tesseract === "undefined") {
+    button.addEventListener("click", async function () {      if (typeof Tesseract === "undefined") {
         setStatus("Библиотека распознавания не загрузилась. Введите показание вручную.", true);
         return;
       }
@@ -560,6 +561,54 @@
         button.disabled = false;
       }
     });
+    const serverButton = document.getElementById("recognizeServer");
+    const csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]').value;
+
+    serverButton.addEventListener("click", function () {
+      if (stage.hidden) {
+        setStatus("Сначала снимите прибор или загрузите фото.", true);
+        return;
+      }
+
+      serverButton.disabled = true;
+      setStatus("Отправляем фото на сервер…", false);
+
+      buildCroppedCanvas(false);
+      canvas.toBlob(function (blob) {
+        const form = new FormData();
+        form.append("photo", blob, "reading.jpg");
+
+        fetch("/api/ocr/reading/", {
+          method: "POST",
+          body: form,
+          headers: { "X-CSRFToken": csrfToken },
+          credentials: "same-origin"
+        })
+          .then(function (response) { return response.json(); })
+          .then(function (data) {
+            if (!data.ok) {
+              setStatus(data.error || "Серверное распознавание недоступно.", true);
+              return;
+            }
+            if (data.digits) {
+              setDigits(data.digits);
+              showCandidates(data.candidates.map(function (text) {
+                return { text: text };
+              }));
+              setStatus("Сервер распознал: " + data.digits + ". Проверьте барабаны.", false);
+            } else {
+              setStatus("Сервер не увидел цифры. Поправьте рамку или яркость.", true);
+            }
+          })
+          .catch(function (error) {
+            setStatus("Ошибка связи с сервером: " + error.message, true);
+          })
+          .finally(function () {
+            serverButton.disabled = false;
+          });
+      }, "image/jpeg", 0.9);
+    });
+
   })();
 </script>
 {% endblock %}

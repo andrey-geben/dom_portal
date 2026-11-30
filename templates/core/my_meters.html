@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Мои приборы · Дом · Портал{% endblock %}
 
@@ -38,7 +38,11 @@
     <tbody>
       {% for row in rows %}
       <tr>
-        <td><b>кв. {{ row.meter.premise.number }}</b></td>
+        <td>
+          <b>кв. {{ row.meter.premise.number }}</b>
+          {% if row.role == "tenant" %}<span class="chip chip-work">арендатор</span>{% endif %}
+          {% if row.role == "delegate" %}<span class="chip chip-work">по делегированию</span>{% endif %}
+        </td>
         <td>
           {{ row.meter.get_kind_display }}
           {% if row.meter.is_two_tariff %}<span class="chip chip-work">Т1/Т2</span>{% endif %}

@@ -58,6 +58,12 @@
     </tr>
   </table>
 
+  {% if act.status == "rejected" %}
+    <p><b>Мотивированный отказ:</b> {{ act.rejection_reason }}</p>
+  {% elif act.status == "expired" %}
+    <p>Акт оформлен со стороны собственников по истечении срока подписания.</p>
+  {% endif %}
+
   {% if act.document_hash %}
     <p class="print-hash">
       Контрольная сумма документа (SHA-256): {{ act.document_hash }}<br>

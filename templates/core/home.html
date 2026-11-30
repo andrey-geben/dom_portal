@@ -234,17 +234,13 @@
 
     if (!data.length) return;
 
-    if (!yandexKey) {
-      initLeaflet();
-      return;
-    }
-
     const timer = setTimeout(function () {
       if (!window.ymaps) initLeaflet();
-    }, 5000);
+    }, 6000);
 
     const script = document.createElement("script");
-    script.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(yandexKey) + "&lang=ru_RU";
+    script.src = "https://api-maps.yandex.ru/2.1/?lang=ru_RU" +
+      (yandexKey ? "&apikey=" + encodeURIComponent(yandexKey) : "");
     script.onload = function () {
       clearTimeout(timer);
       try {

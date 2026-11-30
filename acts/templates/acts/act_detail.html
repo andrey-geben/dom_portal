@@ -13,6 +13,9 @@
   </div>
   <div class="head-note">
     <a class="btn btn-small btn-ghost" href="{% url 'act_print' act.pk %}" target="_blank">Печать</a>
+    {% if act.pdf %}
+      <a class="btn btn-small" href="{{ act.pdf.url }}" target="_blank" rel="noopener">Скачать PDF</a>
+    {% endif %}
   </div>
 </section>
 
@@ -64,11 +67,29 @@
   <h2>Подписание</h2>
   <p class="muted">
     Представитель собственников: {% if act.representative %}{{ act.representative.full_name }}{% else %}не выбран{% endif %}.
+    {% if act.deadline %}· срок подписания до {{ act.deadline|date:"d.m.Y" }}{% endif %}
   </p>
+
+  {% if act.status == "rejected" %}
+    <section class="hint-card warning">
+      <b>Мотивированный отказ.</b> {{ act.rejection_reason }}
+      {% if act.rejected_at %}<div class="muted">Получен {{ act.rejected_at|date:"d.m.Y H:i" }}</div>{% endif %}
+    </section>
+  {% endif %}
+  {% if act.status == "expired" %}
+    <section class="hint-card">
+      <b>Оформлен по истечении срока.</b> Представитель не подписал и не отказался в срок,
+      акт считается оформленным со стороны собственников.
+    </section>
+  {% endif %}
 
   <div class="head-note">
     {% if act.status == "draft" %}
       <a class="btn btn-small" href="{% url 'desk_act_edit' act.pk %}">Редактировать</a>
+      <form method="post" action="{% url 'desk_act_import_defects' act.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-small btn-ghost" type="submit">Добавить из дефектов</button>
+      </form>
       <form method="post" action="{% url 'desk_act_send' act.pk %}">
         {% csrf_token %}
         <button class="btn btn-small" type="submit">Отправить на подписание</button>
@@ -80,8 +101,10 @@
         <button class="btn btn-small btn-ghost" type="submit">Выпустить новый код</button>
       </form>
     {% endif %}
-    <form method="post" action="{% url 'desk_act_sign_contractor' act.pk %}">
+    <form method="post" action="{% url 'desk_act_sign_contractor' act.pk %}" class="ukep-form">
       {% csrf_token %}
+      <input class="input input-small" type="text" name="certificate"
+             placeholder="Сертификат УКЭП (если есть)">
       <button class="btn btn-small btn-ghost" type="submit">Подписать от УК</button>
     </form>
   </div>
@@ -92,12 +115,37 @@
         <li>
           <b>{{ signature.get_role_display }}</b> —
           {% if signature.person %}{{ signature.person.full_name }}{% else %}—{% endif %},
-          {{ signature.signed_at|date:"d.m.Y H:i" }}, ПЭП,
+          {{ signature.signed_at|date:"d.m.Y H:i" }}, {{ signature.get_method_display }},
+          {% if signature.certificate %}сертификат {{ signature.certificate }}, {% endif %}
           контрольная сумма <code>{{ signature.document_hash|slice:":12" }}…</code>
+          {% if signature.cms_file %}
+            <div class="muted">
+              {{ signature.certificate_subject|truncatechars:90 }}
+              {% if signature.certificate_valid_to %}· до {{ signature.certificate_valid_to|date:"d.m.Y" }}{% endif %}
+              · {% if signature.verified %}<span class="ok">подпись проверена</span>{% else %}<span class="text-warn">без криптопроверки</span>{% endif %}
+              · <a href="{{ signature.cms_file.url }}" target="_blank" rel="noopener">файл CMS</a>
+            </div>
+          {% endif %}
         </li>
       {% endfor %}
     </ul>
   {% endif %}
+
+  <h3>Подписать файлом ЭП</h3>
+  <p class="muted">
+    Загрузите отсоединённую подпись CMS/PKCS#7 (файл .p7s или .sig), сформированную для PDF акта.
+    Портал проверит сертификат, срок действия и контрольную сумму документа.
+  </p>
+  <form method="post" action="{% url 'desk_act_upload_signature' act.pk %}"
+        enctype="multipart/form-data" class="ukep-form">
+    {% csrf_token %}
+    <input class="input input-small" type="file" name="cms" accept=".p7s,.sig,.der,.p7b,.bin" required>
+    <select class="input input-small" name="method" aria-label="Вид подписи">
+      <option value="ukep">КЭП</option>
+      <option value="nep">НЭП</option>
+    </select>
+    <button class="btn btn-small" type="submit">Проверить и подписать</button>
+  </form>
 
   {% if act.document_hash %}
     <p class="muted">Контрольная сумма документа: <code>{{ act.document_hash }}</code></p>

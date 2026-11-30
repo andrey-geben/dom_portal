@@ -1,4 +1,4 @@
-"""Дом, помещения, люди и права собственности."""
+﻿"""Дом, помещения, люди и права собственности."""
 import re
 from datetime import date
 
@@ -238,6 +238,8 @@ class Person(models.Model):
 
     class Role(models.TextChoices):
         RESIDENT = "resident", "Собственник"
+        TENANT = "tenant", "Арендатор"
+        OCCUPANT = "occupant", "Совместно проживающий"
         ACTIVIST = "activist", "Старший по подъезду"
         CHAIRMAN = "chairman", "Председатель правления"
         UK = "uk", "Сотрудник УК"
@@ -269,6 +271,11 @@ class Person(models.Model):
         blank=True,
         help_text="Для старшего по подъезду — какой подъезд он курирует.",
     )
+    esia_id = models.CharField(
+        "идентификатор ЕСИА", max_length=100, blank=True, db_index=True,
+        help_text="СНИЛС или идентификатор Госуслуг, полученный при входе через ЕСИА.",
+    )
+    esia_linked_at = models.DateTimeField("ЕСИА привязана", null=True, blank=True)
     created_at = models.DateTimeField("создан", auto_now_add=True)
 
     class Meta:
@@ -350,3 +357,217 @@ class RegistrationRequest(models.Model):
     def save(self, *args, **kwargs):
         self.phone_normalized = normalize_phone(self.phone)
         super().save(*args, **kwargs)
+
+
+class AuditEvent(models.Model):
+    """Неизменяемый след доступа к персональным данным (152-ФЗ)."""
+
+    class Action(models.TextChoices):
+        VIEW = "view", "Просмотр"
+        CREATE = "create", "Создание"
+        UPDATE = "update", "Изменение"
+        DELETE = "delete", "Удаление"
+        LOGIN = "login", "Вход"
+        EXPORT = "export", "Выгрузка"
+
+    created_at = models.DateTimeField("время", auto_now_add=True, db_index=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="audit_events", verbose_name="пользователь",
+    )
+    action = models.CharField("действие", max_length=10, choices=Action.choices)
+    object_type = models.CharField("тип объекта", max_length=60, blank=True)
+    object_id = models.CharField("идентификатор", max_length=40, blank=True)
+    object_repr = models.CharField("объект", max_length=200, blank=True)
+    path = models.CharField("адрес", max_length=300, blank=True)
+    method = models.CharField("метод", max_length=8, blank=True)
+    ip = models.CharField("IP", max_length=45, blank=True)
+    user_agent = models.CharField("браузер", max_length=300, blank=True)
+    note = models.CharField("примечание", max_length=200, blank=True)
+
+    class Meta:
+        verbose_name = "событие доступа"
+        verbose_name_plural = "журнал доступа к ПДн"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "-created_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.get_action_display()} · {self.object_type} · {self.created_at:%d.%m.%Y %H:%M}"
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Журнал аудита неизменяем: запись нельзя редактировать.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Журнал аудита неизменяем: запись нельзя удалить.")
+
+
+class ConsentRecord(models.Model):
+    """Факт согласия на обработку персональных данных с версией и временем."""
+
+    class Source(models.TextChoices):
+        REGISTER = "register", "Регистрация"
+        PORTAL = "portal", "Портал"
+        PAPER = "paper", "Бумажный бланк"
+
+    version = models.CharField("версия согласия", max_length=20, default="1.0")
+    text_hash = models.CharField("хэш текста", max_length=64, blank=True)
+    person = models.ForeignKey(
+        Person, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="consents", verbose_name="человек",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="consents", verbose_name="учётная запись",
+    )
+    full_name = models.CharField("ФИО", max_length=150, blank=True)
+    phone_normalized = models.CharField("телефон", max_length=16, blank=True, db_index=True)
+    source = models.CharField("источник", max_length=10, choices=Source.choices, default=Source.REGISTER)
+    accepted_at = models.DateTimeField("принято", auto_now_add=True)
+    ip = models.CharField("IP", max_length=45, blank=True)
+    is_active = models.BooleanField("действует", default=True)
+    revoked_at = models.DateTimeField("отозвано", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "согласие на обработку ПДн"
+        verbose_name_plural = "согласия на обработку ПДн"
+        ordering = ["-accepted_at"]
+
+    def __str__(self) -> str:
+        return f"{self.full_name or self.phone_normalized} · v{self.version}"
+
+
+class Tenancy(models.Model):
+    """Договор аренды помещения: определяет права арендатора."""
+
+    premise = models.ForeignKey(
+        Premise, on_delete=models.CASCADE, related_name="tenancies", verbose_name="помещение"
+    )
+    tenant = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name="tenancies", verbose_name="арендатор"
+    )
+    owner = models.ForeignKey(
+        Person, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="tenancies_as_owner", verbose_name="собственник",
+    )
+    number = models.CharField("номер договора", max_length=60, blank=True)
+    signed_on = models.DateField("дата договора", null=True, blank=True)
+    valid_from = models.DateField("действует с", null=True, blank=True)
+    valid_to = models.DateField("действует по", null=True, blank=True)
+    can_submit_readings = models.BooleanField(
+        "может передавать показания", default=False,
+        help_text="Только если это прямо предусмотрено договором аренды.",
+    )
+    can_view_charges = models.BooleanField(
+        "может видеть начисления", default=False,
+        help_text="В объёме, определённом договором аренды.",
+    )
+    is_active = models.BooleanField("действует", default=True)
+
+    class Meta:
+        verbose_name = "договор аренды"
+        verbose_name_plural = "договоры аренды"
+        ordering = ["-signed_on", "-id"]
+
+    def __str__(self) -> str:
+        return f"Аренда {self.premise} — {self.tenant}"
+
+    @property
+    def is_valid_now(self) -> bool:
+        from django.utils import timezone
+
+        today = timezone.localdate()
+        if not self.is_active:
+            return False
+        if self.valid_from and today < self.valid_from:
+            return False
+        if self.valid_to and today > self.valid_to:
+            return False
+        return True
+
+
+class ReadingDelegation(models.Model):
+    """Делегирование передачи показаний от собственника/арендатора другому лицу."""
+
+    premise = models.ForeignKey(
+        Premise, on_delete=models.CASCADE, related_name="delegations", verbose_name="помещение"
+    )
+    owner = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name="delegations_given", verbose_name="кто делегирует"
+    )
+    delegate = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name="delegations_received", verbose_name="кому делегировано"
+    )
+    valid_from = models.DateField("действует с", null=True, blank=True)
+    valid_to = models.DateField("действует по", null=True, blank=True)
+    is_active = models.BooleanField("действует", default=True)
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "делегирование показаний"
+        verbose_name_plural = "делегирования показаний"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.owner} → {self.delegate} ({self.premise})"
+
+    @property
+    def is_valid_now(self) -> bool:
+        from django.utils import timezone
+
+        today = timezone.localdate()
+        if not self.is_active:
+            return False
+        if self.valid_from and today < self.valid_from:
+            return False
+        if self.valid_to and today > self.valid_to:
+            return False
+        return True
+
+
+class EsiaSettings(models.Model):
+    """Настройки подключения к ЕСИА (Госуслуги)."""
+
+    is_enabled = models.BooleanField("включена", default=False)
+    mock_mode = models.BooleanField(
+        "демо-режим", default=True,
+        help_text="Без реальных ключей: вход имитируется, данные не запрашиваются.",
+    )
+    client_id = models.CharField("идентификатор системы (client_id)", max_length=200, blank=True)
+    client_secret = models.CharField("секрет (client_secret)", max_length=200, blank=True)
+    redirect_uri = models.URLField("адрес возврата", max_length=300, blank=True)
+    authorize_url = models.URLField(
+        "адрес авторизации", max_length=300, blank=True,
+        default="https://esia.gosuslugi.ru/aas/oauth2/ac",
+    )
+    token_url = models.URLField(
+        "адрес токена", max_length=300, blank=True,
+        default="https://esia.gosuslugi.ru/aas/oauth2/te",
+    )
+    userinfo_url = models.URLField(
+        "адрес данных пользователя", max_length=300, blank=True,
+        default="https://esia.gosuslugi.ru/rs/prns",
+    )
+    scope = models.CharField("области доступа", max_length=100, blank=True, default="openid fullname")
+    updated_at = models.DateTimeField("обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "настройки ЕСИА"
+        verbose_name_plural = "настройки ЕСИА"
+
+    def __str__(self) -> str:
+        return "ЕСИА"
+
+    @classmethod
+    def get(cls) -> "EsiaSettings":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @property
+    def is_ready(self) -> bool:
+        if not self.is_enabled:
+            return False
+        if self.mock_mode:
+            return True
+        return bool(self.client_id and self.client_secret and self.redirect_uri)

@@ -1,0 +1,107 @@
+"""Тесты модуля ОСС."""
+from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import House, Ownership, Person, Premise
+from voting.models import AgendaItem, Meeting, Vote
+
+
+class VotingTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="1", area=60)
+
+        self.owner_user = get_user_model().objects.create_user(username="+79000000401")
+        self.owner = Person.objects.create(
+            full_name="Собственников С. С.", phone="+7 900 000-04-01",
+            phone_normalized="+79000000401", user=self.owner_user, esia_id="11122233344",
+        )
+        Ownership.objects.create(premise=self.premise, person=self.owner, share=1)
+
+        self.staff = get_user_model().objects.create_user(
+            username="oss_staff", password="x", is_staff=True
+        )
+        self.meeting = Meeting.objects.create(
+            house=self.house, title="Выбор совета дома", status=Meeting.Status.OPEN,
+            opens_at=timezone.now() - timedelta(days=1),
+            closes_at=timezone.now() + timedelta(days=5),
+            protocol_number="", protocol_date=None,
+        )
+        self.item = AgendaItem.objects.create(meeting=self.meeting, order=1, title="Утвердить совет дома")
+
+    def test_owner_votes(self):
+        self.client.force_login(self.owner_user)
+        self.client.post(reverse("my_vote", args=[self.meeting.pk]), {f"item_{self.item.pk}": "for"})
+
+        vote = self.meeting.votes.get()
+        self.assertEqual(vote.choice, Vote.Choice.FOR)
+        self.assertEqual(float(vote.area), 60.0)
+        self.assertEqual(vote.method, "ЕСИА")
+
+    def test_vote_can_be_changed(self):
+        self.client.force_login(self.owner_user)
+        self.client.post(reverse("my_vote", args=[self.meeting.pk]), {f"item_{self.item.pk}": "for"})
+        self.client.post(reverse("my_vote", args=[self.meeting.pk]), {f"item_{self.item.pk}": "against"})
+
+        self.assertEqual(self.meeting.votes.count(), 1)
+        self.assertEqual(self.meeting.votes.get().choice, Vote.Choice.AGAINST)
+
+    def test_non_owner_cannot_vote(self):
+        stranger = get_user_model().objects.create_user(username="+79000000402")
+        Person.objects.create(full_name="Не собственник", phone="+7 900 000-04-02", user=stranger)
+        self.client.force_login(stranger)
+
+        self.client.post(reverse("my_vote", args=[self.meeting.pk]), {f"item_{self.item.pk}": "for"})
+
+        self.assertFalse(self.meeting.votes.exists())
+
+    def test_vote_requires_esia(self):
+        self.owner.esia_id = ""
+        self.owner.save()
+        self.client.force_login(self.owner_user)
+
+        self.client.post(reverse("my_vote", args=[self.meeting.pk]), {f"item_{self.item.pk}": "for"})
+
+        self.assertFalse(self.meeting.votes.exists())
+
+    def test_closed_meeting_blocks_vote(self):
+        self.meeting.status = Meeting.Status.CLOSED
+        self.meeting.save()
+        self.client.force_login(self.owner_user)
+
+        self.client.post(reverse("my_vote", args=[self.meeting.pk]), {f"item_{self.item.pk}": "for"})
+
+        self.assertFalse(self.meeting.votes.exists())
+
+    def test_results_and_protocol(self):
+        Vote.objects.create(meeting=self.meeting, item=self.item, person=self.owner,
+                            choice=Vote.Choice.FOR, area=60)
+        self.assertEqual(self.item.decision, "принято")
+
+        self.client.force_login(self.staff)
+        pdf = self.client.get(reverse("meeting_protocol_pdf", args=[self.meeting.pk]))
+        self.assertEqual(pdf.status_code, 200)
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+
+        registry = self.client.get(reverse("meeting_registry_pdf", args=[self.meeting.pk]))
+        self.assertEqual(registry.status_code, 200)
+        self.assertTrue(registry.content.startswith(b"%PDF"))
+
+    def test_open_and_close_flow(self):
+        self.client.force_login(self.staff)
+        draft = Meeting.objects.create(house=self.house, title="Черновик")
+        AgendaItem.objects.create(meeting=draft, order=1, title="Вопрос")
+
+        self.client.post(reverse("desk_meeting_open", args=[draft.pk]))
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, Meeting.Status.OPEN)
+        self.assertIsNotNone(draft.closes_at)
+
+        self.client.post(reverse("desk_meeting_close", args=[draft.pk]))
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, Meeting.Status.CLOSED)
+        self.assertTrue(draft.protocol_number)

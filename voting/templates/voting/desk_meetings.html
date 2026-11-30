@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Собрания (ОСС) · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Общие собрания собственников</h1>
+    <div class="sub">Электронное голосование с идентификацией через ЕСИА.</div>
+  </div>
+  <div class="head-note">
+    <a class="btn btn-small" href="{% url 'desk_meeting_new' %}">Новое собрание</a>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead><tr><th>Собрание</th><th>Форма</th><th>Голосование</th><th>Вопросов</th><th>Статус</th><th></th></tr></thead>
+    <tbody>
+      {% for meeting in meetings %}
+      <tr>
+        <td><a href="{% url 'desk_meeting' meeting.pk %}">{{ meeting.title }}</a></td>
+        <td>{{ meeting.get_form_display }}</td>
+        <td>{% if meeting.opens_at %}{{ meeting.opens_at|date:"d.m.Y" }} — {{ meeting.closes_at|date:"d.m.Y" }}{% else %}—{% endif %}</td>
+        <td>{{ meeting.items.count }}</td>
+        <td><span class="chip chip-work">{{ meeting.get_status_display }}</span></td>
+        <td><a class="btn btn-small btn-ghost" href="{% url 'desk_meeting' meeting.pk %}">Открыть</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">Собраний пока нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

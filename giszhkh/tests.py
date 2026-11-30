@@ -1,3 +1,4 @@
+﻿from datetime import date
 from unittest.mock import Mock, patch
 
 from django.test import TestCase
@@ -234,3 +235,48 @@ class OrganizationNameTests(TestCase):
 
         self.assertEqual(parse_organization_name(b"<root><House/></root>"), "")
         self.assertEqual(parse_organization_name(b"broken"), "")
+
+
+class OutboxTests(TestCase):
+    def setUp(self):
+        from core.models import House, Person, Premise
+        from meters.models import Meter, Reading
+        from giszhkh.models import GisSettings
+
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="3", area=40)
+        self.meter = Meter.objects.create(
+            premise=self.premise, kind=Meter.Kind.COLD_WATER, serial="HVS-GIS-1", mpi_months=72
+        )
+        self.reading = Reading.objects.create(
+            meter=self.meter, period=date(2026, 11, 1), value=42
+        )
+        settings = GisSettings.get()
+        settings.is_enabled = True
+        settings.mock_mode = True
+        settings.save()
+
+    def test_reading_enqueued_and_flushed(self):
+        from django.core.management import call_command
+        from giszhkh.models import GisMessage
+        from giszhkh.outbox import enqueue_reading
+
+        message = enqueue_reading(self.reading)
+        self.assertEqual(message.status, GisMessage.Status.PENDING)
+        self.assertIn("HVS-GIS-1", message.payload)
+
+        call_command("gis_flush", verbosity=0)
+
+        message.refresh_from_db()
+        self.assertEqual(message.status, GisMessage.Status.SENT)
+        self.assertTrue(message.sent_at)
+
+    def test_retry_errors(self):
+        from django.core.management import call_command
+        from giszhkh.models import GisMessage
+
+        message = GisMessage.objects.create(kind=GisMessage.Kind.TICKET, object_id=1, payload="<x/>",
+                                            status=GisMessage.Status.ERROR)
+        call_command("gis_flush", "--retry-errors", verbosity=0)
+        message.refresh_from_db()
+        self.assertEqual(message.status, GisMessage.Status.SENT)

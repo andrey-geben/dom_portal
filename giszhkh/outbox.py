@@ -1,0 +1,80 @@
+"""Очередь и формирование сообщений в ГИС ЖКХ (Приказ № 856/пр)."""
+from __future__ import annotations
+
+from xml.etree import ElementTree as ET
+
+from django.utils import timezone
+
+from .models import GisMessage
+
+NS = "http://dom.gosuslugi.ru/schema/integration/base/"
+
+
+def _root(tag: str) -> ET.Element:
+    return ET.Element(tag, {"xmlns": NS})
+
+
+def build_reading_payload(reading) -> str:
+    root = _root("MeterReading")
+    ET.SubElement(root, "HouseGUID").text = getattr(reading.meter.house, "gis_guid", "") or ""
+    ET.SubElement(root, "PremiseNumber").text = (
+        reading.meter.premise.number if reading.meter.premise_id else ""
+    )
+    ET.SubElement(root, "MeterSerial").text = reading.meter.serial
+    ET.SubElement(root, "Period").text = reading.period.strftime("%Y-%m")
+    ET.SubElement(root, "Tariff").text = reading.tariff or "single"
+    ET.SubElement(root, "Value").text = str(reading.value)
+    ET.SubElement(root, "Source").text = reading.source
+    ET.SubElement(root, "SubmittedAt").text = timezone.now().isoformat()
+    return ET.tostring(root, encoding="unicode")
+
+
+def build_act_payload(act) -> str:
+    root = _root("ActOfWork")
+    ET.SubElement(root, "HouseGUID").text = getattr(act.house, "gis_guid", "") or ""
+    ET.SubElement(root, "Number").text = act.number
+    ET.SubElement(root, "Period").text = act.period.strftime("%Y-%m")
+    ET.SubElement(root, "Contractor").text = act.contractor_name
+    ET.SubElement(root, "Total").text = f"{act.total:.2f}"
+    ET.SubElement(root, "Status").text = act.status
+    ET.SubElement(root, "SignedAt").text = act.signed_at.isoformat() if act.signed_at else ""
+    for item in act.items.all():
+        node = ET.SubElement(root, "Work")
+        ET.SubElement(node, "Title").text = item.title
+        ET.SubElement(node, "Unit").text = item.unit
+        ET.SubElement(node, "Quantity").text = f"{item.quantity:.3f}"
+        ET.SubElement(node, "Price").text = f"{item.price:.2f}"
+    return ET.tostring(root, encoding="unicode")
+
+
+def build_ticket_payload(ticket) -> str:
+    root = _root("Ticket")
+    ET.SubElement(root, "Number").text = ticket.number or str(ticket.pk)
+    ET.SubElement(root, "CreatedAt").text = ticket.created_at.isoformat()
+    ET.SubElement(root, "Category").text = ticket.category
+    ET.SubElement(root, "Title").text = ticket.title
+    ET.SubElement(root, "Status").text = ticket.status
+    ET.SubElement(root, "Deadline").text = ticket.due_at.isoformat() if ticket.due_at else ""
+    return ET.tostring(root, encoding="unicode")
+
+
+def enqueue(kind: str, object_id: int, payload: str) -> GisMessage:
+    message, _ = GisMessage.objects.get_or_create(
+        kind=kind,
+        object_id=object_id,
+        status=GisMessage.Status.PENDING,
+        defaults={"payload": payload},
+    )
+    return message
+
+
+def enqueue_reading(reading) -> GisMessage:
+    return enqueue(GisMessage.Kind.READING, reading.pk, build_reading_payload(reading))
+
+
+def enqueue_act(act) -> GisMessage:
+    return enqueue(GisMessage.Kind.ACT, act.pk, build_act_payload(act))
+
+
+def enqueue_ticket(ticket) -> GisMessage:
+    return enqueue(GisMessage.Kind.TICKET, ticket.pk, build_ticket_payload(ticket))

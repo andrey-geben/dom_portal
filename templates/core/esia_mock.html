@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Вход через ЕСИА{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'login' %}">← Вход</a></div>
+    <h1>Вход через Госуслуги</h1>
+    <div class="sub">Демо-режим ЕСИА: реальные ключи не подключены.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="hint-card warning">
+  Система работает в демо-режиме: вместо Госуслуг введите СНИЛС, привязанный к карточке жителя.
+  В рабочем режиме здесь будет переход на портал Госуслуг.
+</section>
+
+<form method="post" class="stack-form">
+  {% csrf_token %}
+  <div class="form-row">
+    <label class="field-label" for="esia_id">СНИЛС или идентификатор ЕСИА</label>
+    <input class="input" id="esia_id" name="esia_id" placeholder="123-456-789 00" required>
+  </div>
+  <button class="btn btn-wide" type="submit">Войти</button>
+</form>
+
+<p class="muted">
+  Если учётная запись не привязана — войдите по телефону и привяжите ЕСИА в кабинете.
+</p>
+{% endblock %}

@@ -1,0 +1,51 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Голосование: {{ meeting.title }}{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_meetings' %}">← Собрания</a></div>
+    <h1>{{ meeting.title }}</h1>
+    <div class="sub">
+      Голосование до {{ meeting.closes_at|date:"d.m.Y H:i" }} · ваша площадь: {{ area|floatformat:1 }} м²
+    </div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{% if not person.esia_id %}
+  <section class="hint-card warning">
+    <b>Нужна привязка ЕСИА.</b> Для юридически значимого голосования привяжите Госуслуги в кабинете.
+    <a class="btn btn-small" href="{% url 'my_esia_link' %}">Привязать ЕСИА</a>
+  </section>
+{% endif %}
+
+<form method="post" class="stack-form">
+  {% csrf_token %}
+  {% for item in items %}
+    <section class="card">
+      <h2>{{ item.order }}. {{ item.title }}</h2>
+      {% if item.description %}<p class="muted">{{ item.description }}</p>{% endif %}
+      <div class="vote-options">
+        {% for value, label in choices %}
+          <label class="vote-option">
+            <input type="radio" name="item_{{ item.pk }}" value="{{ value }}"
+                   {% if votes|default:'' and votes|length and votes|get_item:item.pk and votes|get_item:item.pk.choice == value %}checked{% endif %}>
+            {{ label }}
+          </label>
+        {% endfor %}
+      </div>
+    </section>
+  {% empty %}
+    <section class="hint-card">Повестка пуста.</section>
+  {% endfor %}
+
+  <button class="btn btn-wide" type="submit">Проголосовать</button>
+</form>
+
+<p class="muted">Голос можно изменить до окончания голосования. Все действия фиксируются в журнале доступа.</p>
+{% endblock %}

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Вход · Дом · Портал{% endblock %}
 
@@ -15,6 +15,12 @@
     {% endif %}
     <button class="btn btn-wide" type="submit">Войти</button>
   </form>
+{% if esia.is_ready %}
+<section class="hint-card" style="margin-top:14px">
+  <b>Госуслуги.</b> Если вы привязали ЕСИА в кабинете, войдите через портал Госуслуг.
+  <a class="btn btn-small" href="{% url 'esia_login' %}">Войти через Госуслуги</a>
+</section>
+{% endif %}
 
   <p class="auth-hint">
     Демо-номера: +7 900 000-00-01 … +7 900 000-00-08<br>

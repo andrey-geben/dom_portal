@@ -1,6 +1,6 @@
-from django.contrib import admin
+﻿from django.contrib import admin
 
-from .models import GisSettings
+from .models import GisMessage, GisSettings
 from .sync import sync_houses
 
 
@@ -57,3 +57,13 @@ class GisSettingsAdmin(admin.ModelAdmin):
     def sync_now(self, request, queryset):
         message = sync_houses(force=True)
         self.message_user(request, message)
+
+
+@admin.register(GisMessage)
+class GisMessageAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "kind", "object_id", "status", "attempts", "sent_at")
+    list_filter = ("kind", "status")
+    readonly_fields = ("kind", "object_id", "payload", "attempts", "last_error", "created_at", "sent_at")
+
+    def has_add_permission(self, request):
+        return False

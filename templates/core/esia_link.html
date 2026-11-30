@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Привязка ЕСИА{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_meters' %}">← Кабинет</a></div>
+    <h1>Привязка ЕСИА</h1>
+    <div class="sub">{{ person.full_name }} · {{ person.phone }}</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="hint-card">
+  Привязка нужна, чтобы входить через Госуслуги. Идентификатор — СНИЛС (в демо-режиме)
+  или идентификатор, который вернёт ЕСИА в рабочем режиме.
+</section>
+
+<form method="post" class="stack-form">
+  {% csrf_token %}
+  <div class="form-row">
+    <label class="field-label" for="esia_id">Идентификатор ЕСИА</label>
+    <input class="input" id="esia_id" name="esia_id" value="{{ person.esia_id }}"
+           placeholder="123-456-789 00" required>
+  </div>
+  <button class="btn btn-wide" type="submit">Привязать</button>
+</form>
+
+{% if person.esia_linked_at %}
+  <p class="muted">Привязано {{ person.esia_linked_at|date:"d.m.Y H:i" }}.</p>
+{% endif %}
+{% endblock %}

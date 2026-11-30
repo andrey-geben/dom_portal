@@ -1,4 +1,4 @@
-from datetime import date
+﻿from datetime import date
 import base64
 import binascii
 import json
@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from core.permissions import desk_required
-from django.contrib.auth import login, logout
+from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
 from django.http import Http404, HttpResponseForbidden
@@ -17,8 +17,20 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.forms import PhoneLoginForm, RegistrationForm
+from core.access import can_submit_meter, can_view_meter, role_of
+from core.audit import log
+from core.consent import CONSENT_TEXT_HASH, CONSENT_VERSION
 from core.geo import GeocodeError, geocode
-from core.models import House, Person, PortalSettings, Premise, RegistrationRequest, normalize_phone
+from core.models import (
+    AuditEvent,
+    ConsentRecord,
+    House,
+    Person,
+    PortalSettings,
+    Premise,
+    RegistrationRequest,
+    normalize_phone,
+)
 from core.services import (
     RegistrationError,
     approve_registration,
@@ -181,7 +193,14 @@ def login_view(request):
             )
         form.add_error("phone", "Номер не найден. Обратитесь в правление ТСЖ.")
 
-    return render(request, "core/login.html", {"form": form, "house": House.objects.first()})
+    from core.models import EsiaSettings
+
+    esia = EsiaSettings.get()
+    return render(
+        request,
+        "core/login.html",
+        {"form": form, "house": House.objects.first(), "esia": esia},
+    )
 
 
 def logout_view(request):
@@ -196,6 +215,15 @@ def register(request):
     form = RegistrationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         registration = form.save()
+        ConsentRecord.objects.create(
+            version=CONSENT_VERSION,
+            text_hash=CONSENT_TEXT_HASH,
+            full_name=registration.full_name,
+            phone_normalized=registration.phone_normalized,
+            source=ConsentRecord.Source.REGISTER,
+            ip=(request.META.get("REMOTE_ADDR") or "")[:45],
+        )
+        log(request, "create", registration, note="Регистрация: согласие на ПДн зафиксировано")
         notify_staff(registration)
         messages.success(
             request,
@@ -263,10 +291,9 @@ def registrations(request):
 
 
 def _person_premises(user):
-    person = getattr(user, "person", None)
-    if not person:
-        return Premise.objects.none()
-    return Premise.objects.filter(ownerships__person=person).distinct()
+    from core.access import viewable_premises
+
+    return Premise.objects.filter(id__in=viewable_premises(user))
 
 
 @login_required
@@ -291,6 +318,7 @@ def my_meters(request):
                 "current_t2": meter.readings.filter(period=period, tariff="t2").first(),
                 "next_verification": meter.next_verification,
                 "state": meter.verification_state,
+                "role": role_of(request.user, meter.premise_id),
             }
         )
 
@@ -364,7 +392,7 @@ def scan_meter(request, pk):
     """Съёмка счётчика камерой телефона и распознавание цифр."""
     meter = get_object_or_404(Meter.objects.select_related("premise"), pk=pk)
 
-    if not meter.premise_id or not meter.premise.ownerships.filter(person__user=request.user).exists():
+    if not can_submit_meter(request.user, meter):
         raise Http404("Прибор не найден")
 
     period = date.today().replace(day=1)
@@ -404,7 +432,7 @@ def scan_meter(request, pk):
 def meter_detail(request, pk):
     meter = get_object_or_404(Meter.objects.select_related("premise"), pk=pk)
 
-    if meter.premise_id is None or not meter.premise.ownerships.filter(person__user=request.user).exists():
+    if not can_view_meter(request.user, meter):
         raise Http404("Прибор не найден")
 
     summary = summarize_history(meter_history(meter))
@@ -443,7 +471,7 @@ def _decode_photo(data: str):
 def submit_reading(request):
     meter = get_object_or_404(Meter.objects.select_related("premise"), pk=request.POST.get("meter"))
 
-    if not meter.premise_id or not meter.premise.ownerships.filter(person__user=request.user).exists():
+    if not can_submit_meter(request.user, meter):
         return HttpResponseForbidden("Этот прибор не относится к вашим помещениям.")
 
     if not meter.is_approved:
@@ -495,9 +523,168 @@ def submit_reading(request):
             "photo": photo_file or "",
         },
     )
+    try:
+        from giszhkh.outbox import enqueue_reading
+
+        enqueue_reading(Reading.objects.get(meter=meter, period=period, tariff=tariff))
+    except Exception:
+        pass
+
     tariff_label = f" ({Reading.Tariff(tariff).label})" if tariff else ""
     messages.success(
         request,
         f"Показание по прибору {meter.serial}{tariff_label} за {period:%m.%Y} принято: {value}.",
     )
     return redirect("my_meters")
+
+
+@login_required
+@require_POST
+def api_ocr_reading(request):
+    """Серверное распознавание показания: принимает фото, возвращает цифры."""
+    import json as _json
+
+    from django.http import JsonResponse
+    from core import ocr as ocr_module
+
+    upload = request.FILES.get("photo") or request.FILES.get("image")
+    if upload is None:
+        return JsonResponse({"ok": False, "error": "Не передано фото."}, status=400)
+    if upload.size > 8 * 1024 * 1024:
+        return JsonResponse({"ok": False, "error": "Файл больше 8 МБ."}, status=400)
+
+    try:
+        result = ocr_module.recognize(upload.read())
+    except ocr_module.OcrUnavailable as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=503)
+    except Exception as exc:  # noqa: BLE001
+        return JsonResponse({"ok": False, "error": f"Ошибка распознавания: {exc}"}, status=500)
+
+    return JsonResponse({"ok": True, **result})
+
+
+@login_required
+def my_esia_link(request):
+    """Привязать ЕСИА к своей учётной записи (после входа по телефону)."""
+    from core.esia import EsiaError, mock_profile
+    from core.models import EsiaSettings
+
+    settings_obj = EsiaSettings.get()
+    person = getattr(request.user, "person", None)
+    if person is None:
+        messages.error(request, "Учётная запись не связана с карточкой жителя.")
+        return redirect("my_meters")
+
+    if request.method == "POST":
+        esia_id = (request.POST.get("esia_id") or "").strip()
+        try:
+            profile = mock_profile(esia_id) if settings_obj.mock_mode else {"esia_id": esia_id}
+            if not profile["esia_id"]:
+                raise EsiaError("Укажите СНИЛС или идентификатор Госуслуг.")
+        except EsiaError as exc:
+            messages.error(request, str(exc))
+            return redirect("my_esia_link")
+
+        if Person.objects.filter(esia_id=esia_id).exclude(pk=person.pk).exists():
+            messages.error(request, "Этот идентификатор уже привязан к другому жителю.")
+            return redirect("my_esia_link")
+
+        person.esia_id = esia_id
+        person.esia_linked_at = timezone.now()
+        person.save(update_fields=["esia_id", "esia_linked_at"])
+        log(request, "update", person, note="Привязан идентификатор ЕСИА")
+        messages.success(request, "ЕСИА привязана. Теперь можно входить через Госуслуги.")
+        return redirect("my_meters")
+
+    return render(
+        request,
+        "core/esia_link.html",
+        {"person": person, "settings": settings_obj, "house": House.objects.first()},
+    )
+
+
+def esia_login(request):
+    """Вход через ЕСИА: реальный редирект или демо-форма."""
+    from core.esia import EsiaError, authorize_url, make_state, mock_profile
+    from core.models import EsiaSettings
+
+    settings_obj = EsiaSettings.get()
+    if not settings_obj.is_ready:
+        messages.error(request, "Вход через ЕСИА не настроен. Обратитесь в правление.")
+        return redirect("login")
+
+    if settings_obj.mock_mode:
+        if request.method == "POST":
+            esia_id = (request.POST.get("esia_id") or "").strip()
+            try:
+                profile = mock_profile(esia_id)
+            except EsiaError as exc:
+                messages.error(request, str(exc))
+                return redirect("esia_login")
+            return _esia_finish(request, profile)
+        return render(
+            request,
+            "core/esia_mock.html",
+            {"settings": settings_obj, "house": House.objects.first()},
+        )
+
+    state = make_state()
+    request.session["esia_state"] = state
+    return redirect(authorize_url(settings_obj, state))
+
+
+def _esia_finish(request, profile: dict):
+    from core.esia import profile_hash
+
+    person = Person.objects.filter(esia_id=profile["esia_id"]).first()
+    if person is None:
+        request.session["esia_id"] = profile["esia_id"]
+        messages.warning(
+            request,
+            "Учётная запись Госуслуг не привязана к дому. Войдите по телефону и привяжите ЕСИА в кабинете.",
+        )
+        return redirect("login")
+
+    if person.user is None:
+        user = get_user_model().objects.create_user(
+            username=f"esia:{profile_hash(profile)[:16]}", password=None
+        )
+        person.user = user
+        person.save(update_fields=["user"])
+
+    login(request, person.user, backend="django.contrib.auth.backends.ModelBackend")
+    log(request, "login", person, note=f"ЕСИА вход ({profile_hash(profile)[:12]})")
+    messages.success(request, f"Здравствуйте, {person.full_name}.")
+    return redirect("my_meters")
+
+
+def esia_callback(request):
+    from core.esia import EsiaError, check_state, exchange_code
+    from core.models import EsiaSettings
+
+    settings_obj = EsiaSettings.get()
+    if not settings_obj.is_ready or settings_obj.mock_mode:
+        messages.error(request, "Обратный вызов ЕСИА недоступен.")
+        return redirect("login")
+
+    state = request.GET.get("state", "")
+    if not check_state(state) or state != request.session.pop("esia_state", ""):
+        messages.error(request, "Сессия входа через ЕСИА истекла. Попробуйте снова.")
+        return redirect("login")
+
+    code = request.GET.get("code", "")
+    if not code:
+        messages.error(request, "ЕСИА не передала код авторизации.")
+        return redirect("login")
+
+    try:
+        profile = exchange_code(settings_obj, code)
+    except EsiaError as exc:
+        messages.error(request, str(exc))
+        return redirect("login")
+
+    if not profile.get("esia_id"):
+        messages.error(request, "ЕСИА не передала идентификатор пользователя.")
+        return redirect("login")
+
+    return _esia_finish(request, profile)

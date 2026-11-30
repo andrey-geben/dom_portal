@@ -1,14 +1,19 @@
-from django.contrib import admin, messages
+﻿from django.contrib import admin, messages
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import path
 
 from .console import CONSOLE_COMMANDS, run_command
 from .models import (
+    AuditEvent,
     CommandLog,
+    ConsentRecord,
+    EsiaSettings,
     House,
     Ownership,
     Person,
+    ReadingDelegation,
+    Tenancy,
     PortalSettings,
     Premise,
     RegistrationRequest,
@@ -192,3 +197,60 @@ class RegistrationRequestAdmin(admin.ModelAdmin):
     list_filter = ("status", "created_at")
     search_fields = ("full_name", "phone", "phone_normalized", "premise_number")
     readonly_fields = ("phone_normalized", "created_at", "reviewed_at")
+
+
+@admin.register(AuditEvent)
+class AuditEventAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "action", "object_type", "object_id", "ip")
+    list_filter = ("action", "object_type")
+    search_fields = ("object_id", "object_repr", "path", "user__username")
+    date_hierarchy = "created_at"
+    readonly_fields = (
+        "created_at", "user", "action", "object_type", "object_id",
+        "object_repr", "path", "method", "ip", "user_agent", "note",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ConsentRecord)
+class ConsentRecordAdmin(admin.ModelAdmin):
+    list_display = ("accepted_at", "full_name", "phone_normalized", "version", "source", "is_active")
+    list_filter = ("version", "source", "is_active")
+    search_fields = ("full_name", "phone_normalized")
+    readonly_fields = ("accepted_at", "text_hash")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Tenancy)
+class TenancyAdmin(admin.ModelAdmin):
+    list_display = ("premise", "tenant", "number", "valid_from", "valid_to", "can_submit_readings", "is_active")
+    list_filter = ("is_active", "can_submit_readings")
+    search_fields = ("tenant__full_name", "premise__number", "number")
+
+
+@admin.register(ReadingDelegation)
+class ReadingDelegationAdmin(admin.ModelAdmin):
+    list_display = ("premise", "owner", "delegate", "valid_from", "valid_to", "is_active")
+    list_filter = ("is_active",)
+    search_fields = ("owner__full_name", "delegate__full_name", "premise__number")
+
+
+@admin.register(EsiaSettings)
+class EsiaSettingsAdmin(admin.ModelAdmin):
+    list_display = ("is_enabled", "mock_mode", "client_id", "redirect_uri", "updated_at")
+
+    def has_add_permission(self, request):
+        return not EsiaSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Голосования · Кабинет{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_meters' %}">← Кабинет</a></div>
+    <h1>Общие собрания</h1>
+    <div class="sub">Голосуйте по повестке ОСС, не выходя из дома.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{% if not person %}
+  <section class="empty">
+    <h1>Кабинет не привязан</h1>
+    <p>Обратитесь в правление, чтобы получить доступ к голосованиям.</p>
+  </section>
+{% else %}
+  <section class="table-card">
+    <table class="meters">
+      <thead><tr><th>Собрание</th><th>Голосование</th><th>Вопросов</th><th>Ваш голос</th><th></th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.meeting.title }}</td>
+          <td>{% if row.meeting.opens_at %}{{ row.meeting.opens_at|date:"d.m.Y H:i" }} — {{ row.meeting.closes_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+          <td>{{ row.items }}</td>
+          <td>{{ row.voted }} из {{ row.items }}</td>
+          <td>
+            {% if row.meeting.is_open %}
+              <a class="btn btn-small" href="{% url 'my_vote' row.meeting.pk %}">Голосовать</a>
+            {% elif row.meeting.status == "closed" %}
+              <a class="btn btn-small btn-ghost" href="{% url 'meeting_protocol_pdf' row.meeting.pk %}" target="_blank">Протокол</a>
+            {% else %}
+              <span class="muted">не началось</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="muted">Собраний пока нет</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+{% endblock %}

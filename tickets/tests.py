@@ -291,3 +291,23 @@ class TicketNotifyTests(TestCase):
         self.assertGreaterEqual(stats["created"], 1)
         self.assertEqual(stats["open"], 1)
         self.assertIsNone(stats["avg_hours"])
+
+
+class TicketJournalTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.staff = get_user_model().objects.create_user(
+            username="journal_staff", password="x", is_staff=True
+        )
+
+    def test_journal_page_and_pdf(self):
+        self.client.force_login(self.staff)
+
+        page = self.client.get(reverse("desk_ticket_journal"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Журнал заявок АДС")
+
+        pdf = self.client.get(reverse("desk_ticket_journal"), {"format": "pdf"})
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assertTrue(pdf.content.startswith(b"%PDF"))

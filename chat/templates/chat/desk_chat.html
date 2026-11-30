@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Чат дома · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Домовой чат</h1>
+    <div class="sub">Обсуждения, опросы и коллективные обращения жителей.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead><tr><th>Сообщение</th><th>Тип</th><th>Автор</th><th>Дата</th><th>Голоса / подписи</th><th>Статус</th><th></th></tr></thead>
+    <tbody>
+      {% for post in posts %}
+      <tr>
+        <td>{% if post.is_pinned %}📌 {% endif %}{{ post.title }}</td>
+        <td>{{ post.get_kind_display }}</td>
+        <td>{{ post.author.full_name }}</td>
+        <td>{{ post.created_at|date:"d.m.Y H:i" }}</td>
+        <td>{{ post.poll_votes.count }} / {{ post.signatures.count }}</td>
+        <td><span class="chip chip-work">{{ post.get_status_display }}</span></td>
+        <td>
+          <form method="post" action="{% url 'desk_chat_post' post.pk %}" class="inline-form">
+            {% csrf_token %}
+            <button class="btn btn-small btn-ghost" name="action" value="pin" type="submit">Закрепить</button>
+            <button class="btn btn-small btn-ghost" name="action" value="sent" type="submit">В УК</button>
+            <button class="btn btn-small btn-ghost" name="action" value="answered" type="submit">Ответ</button>
+            <button class="btn btn-small btn-ghost" name="action" value="close" type="submit">Закрыть</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="muted">Сообщений нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

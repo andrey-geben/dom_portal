@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}ОСС: {{ meeting.title }}{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk_meetings' %}">← ОСС</a></div>
+    <h1>{{ meeting.title }}</h1>
+    <div class="sub">
+      {{ meeting.get_form_display }} · {% if meeting.opens_at %}{{ meeting.opens_at|date:"d.m.Y H:i" }} — {{ meeting.closes_at|date:"d.m.Y H:i" }}{% else %}даты не заданы{% endif %}
+      · {{ meeting.get_status_display }}
+    </div>
+  </div>
+  <div class="head-note">
+    <a class="btn btn-small btn-ghost" href="{% url 'meeting_registry_pdf' meeting.pk %}" target="_blank">Реестр PDF</a>
+    {% if meeting.status == "closed" %}
+      <a class="btn btn-small" href="{% url 'meeting_protocol_pdf' meeting.pk %}" target="_blank">Протокол PDF</a>
+    {% endif %}
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="hint-card">
+  Собственников с правом голоса: <b>{{ owners|length }}</b> ·
+  площадь дома: <b>{{ total_weight|floatformat:1 }} м²</b> ·
+  проголосовало: <b>{{ voted_count }}</b> ({{ voted_weight|floatformat:1 }} м²).
+</section>
+
+{% if meeting.status == "draft" %}
+  <div class="head-note">
+    <a class="btn btn-small" href="{% url 'desk_meeting_edit' meeting.pk %}">Редактировать повестку</a>
+    <form method="post" action="{% url 'desk_meeting_open' meeting.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-small" type="submit">Открыть голосование</button>
+    </form>
+  </div>
+{% elif meeting.status == "open" %}
+  <div class="head-note">
+    <form method="post" action="{% url 'desk_meeting_close' meeting.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-small" type="submit">Завершить и сформировать протокол</button>
+    </form>
+  </div>
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead><tr><th>№</th><th>Вопрос</th><th>За</th><th>Против</th><th>Воздерж.</th><th>Решение</th></tr></thead>
+    <tbody>
+      {% for row in items %}
+      <tr>
+        <td>{{ row.item.order }}</td>
+        <td>{{ row.item.title }}</td>
+        <td>{{ row.results.for }} ({{ row.results.area_for|floatformat:1 }} м²)</td>
+        <td>{{ row.results.against }} ({{ row.results.area_against|floatformat:1 }} м²)</td>
+        <td>{{ row.results.abstain }} ({{ row.results.area_abstain|floatformat:1 }} м²)</td>
+        <td><span class="chip chip-work">{{ row.decision }}</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">Повестка пуста</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if meeting.protocol_number %}
+  <section class="hint-card">
+    Протокол № {{ meeting.protocol_number }} от {{ meeting.protocol_date|date:"d.m.Y" }}.
+  </section>
+{% endif %}
+{% endblock %}

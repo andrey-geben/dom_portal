@@ -1,4 +1,4 @@
-"""Настройки обмена с ГИС ЖКХ по SOAP."""
+﻿"""Настройки обмена с ГИС ЖКХ по SOAP."""
 from django.db import models
 
 
@@ -53,6 +53,11 @@ class GisSettings(models.Model):
         default="http://dom.gosuslugi.ru/ogkh/common/types",
     )
 
+    mock_mode = models.BooleanField(
+        "демо-режим обмена",
+        default=True,
+        help_text="Без реального шлюза: сообщения помечаются отправленными, запросы не уходят.",
+    )
     auto_sync = models.BooleanField("синхронизировать дома автоматически", default=True)
     sync_interval_days = models.PositiveSmallIntegerField("интервал синхронизации, дней", default=30)
 
@@ -99,3 +104,35 @@ class GisSettings(models.Model):
         from django.utils import timezone
 
         return timezone.now() - self.last_sync_at >= timedelta(days=self.sync_interval_days)
+
+
+class GisMessage(models.Model):
+    """Очередь исходящих сообщений в ГИС ЖКХ."""
+
+    class Kind(models.TextChoices):
+        READING = "reading", "Показание"
+        ACT = "act", "Акт выполненных работ"
+        TICKET = "ticket", "Заявка"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "В очереди"
+        SENT = "sent", "Отправлено"
+        ERROR = "error", "Ошибка"
+
+    kind = models.CharField("тип", max_length=10, choices=Kind.choices)
+    object_id = models.PositiveIntegerField("объект")
+    payload = models.TextField("сообщение")
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveSmallIntegerField("попыток", default=0)
+    last_error = models.CharField("ошибка", max_length=300, blank=True)
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+    sent_at = models.DateTimeField("отправлено", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "сообщение в ГИС ЖКХ"
+        verbose_name_plural = "очередь ГИС ЖКХ"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "kind"])]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} #{self.object_id} · {self.get_status_display()}"

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Домовой чат{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'my_meters' %}">← Кабинет</a></div>
+    <h1>Домовой чат</h1>
+    <div class="sub">Общедомовые вопросы, быстрые опросы и коллективные обращения.</div>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{% if not person %}
+  <section class="empty"><h1>Кабинет не привязан</h1><p>Обратитесь в правление.</p></section>
+{% else %}
+<section class="card">
+  <h2>Новое сообщение</h2>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    <div class="form-row">
+      <label class="field-label" for="kind">Тип</label>
+      <select class="input" id="kind" name="kind">
+        <option value="message">Сообщение</option>
+        <option value="poll">Опрос</option>
+        <option value="appeal">Коллективное обращение</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label class="field-label" for="title">Заголовок</label>
+      <input class="input" id="title" name="title" required maxlength="200">
+    </div>
+    <div class="form-row">
+      <label class="field-label" for="text">Текст</label>
+      <textarea class="input" id="text" name="text" rows="3"></textarea>
+    </div>
+    <div class="form-row">
+      <label class="field-label" for="options">Варианты опроса (по одному в строке)</label>
+      <textarea class="input" id="options" name="options" rows="3" placeholder="Нужен ремонт в подъезде&#10;Ремонт не нужен"></textarea>
+    </div>
+    <div class="form-row">
+      <label class="field-label" for="appeal_target">Адресат обращения</label>
+      <input class="input" id="appeal_target" name="appeal_target" placeholder="Управляющая организация">
+    </div>
+    <button class="btn" type="submit">Опубликовать</button>
+  </form>
+</section>
+
+{% for row in rows %}
+<section class="card">
+  <h2>
+    {% if row.post.is_pinned %}📌 {% endif %}{{ row.post.title }}
+    <span class="chip chip-work">{{ row.post.get_kind_display }}</span>
+  </h2>
+  <div class="muted">{{ row.post.author.full_name }} · {{ row.post.created_at|date:"d.m.Y H:i" }} · {{ row.post.get_status_display }}</div>
+  {% if row.post.text %}<p>{{ row.post.text|linebreaksbr }}</p>{% endif %}
+  {% if row.post.appeal_target %}<p class="muted">Адресат: {{ row.post.appeal_target }}</p>{% endif %}
+
+  {% if row.post.kind == "poll" %}
+    <div class="poll-block">
+      {% for option in row.results %}
+        <form method="post" action="{% url 'chat_vote' row.post.pk %}" class="poll-row">
+          {% csrf_token %}
+          <input type="hidden" name="option" value="{{ option.option.pk }}">
+          <button class="btn btn-small {% if row.voted.option_id == option.option.pk %}btn-ghost{% endif %}" type="submit">
+            {{ option.option.text }}
+          </button>
+          <span class="poll-bar"><span style="width: {{ option.percent }}%"></span></span>
+          <span class="muted">{{ option.count }} · {{ option.percent }}%</span>
+        </form>
+      {% endfor %}
+    </div>
+  {% elif row.post.kind == "appeal" %}
+    <div class="appeal-block">
+      <b>Присоединились: {{ row.signatures }}</b>
+      {% if row.post.status == "open" %}
+        {% if row.signed %}
+          <span class="ok">Вы уже присоединились</span>
+        {% else %}
+          <form method="post" action="{% url 'chat_sign' row.post.pk %}" class="inline-form">
+            {% csrf_token %}
+            <input class="input input-small" name="comment" placeholder="Комментарий (необязательно)">
+            <button class="btn btn-small" type="submit">Присоединиться</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <span class="muted">Обращение {{ row.post.get_status_display|lower }}</span>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% empty %}
+  <section class="hint-card">Сообщений пока нет — начните обсуждение.</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

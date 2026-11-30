@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+﻿from datetime import date, timedelta
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
@@ -6,7 +6,16 @@ from django.test import TestCase
 from django.urls import reverse
 
 from core.geo import GeocodeError
-from core.models import House, Ownership, Person, PortalSettings, Premise, RegistrationRequest
+from core.models import (
+    House,
+    Ownership,
+    Person,
+    PortalSettings,
+    Premise,
+    ReadingDelegation,
+    RegistrationRequest,
+    Tenancy,
+)
 from meters.models import Meter, Reading
 from meters.services import meter_history, summarize_history
 
@@ -584,3 +593,194 @@ class DeskAccessTests(TestCase):
         response = self.client.get(reverse("desk_tickets"))
 
         self.assertEqual(response.status_code, 200)
+
+
+class AuditAndConsentTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="+79000000101")
+        Person.objects.create(full_name="Аудитов А. А.", phone="+7 900 000-01-01", user=self.user)
+        self.staff = get_user_model().objects.create_user(
+            username="audit_staff", password="x", is_staff=True
+        )
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        Premise.objects.create(house=self.house, number="10", area=40)
+
+    def test_audit_logs_authenticated_access(self):
+        from core.models import AuditEvent
+
+        self.client.force_login(self.user)
+        self.client.get("/my/")
+
+        self.assertTrue(AuditEvent.objects.filter(user=self.user).exists())
+        event = AuditEvent.objects.filter(user=self.user).first()
+        self.assertEqual(event.path, "/my/")
+
+    def test_audit_is_immutable(self):
+        from core.models import AuditEvent
+
+        event = AuditEvent.objects.create(action=AuditEvent.Action.VIEW, object_type="test")
+        event.note = "изменение"
+        with self.assertRaises(ValueError):
+            event.save()
+        with self.assertRaises(ValueError):
+            event.delete()
+
+    def test_register_saves_consent(self):
+        from core.models import ConsentRecord
+
+        response = self.client.post(
+            "/register/",
+            {
+                "full_name": "Согласов С. С.",
+                "phone": "+7 900 000-01-02",
+                "email": "consent@example.ru",
+                "premise_number": "10",
+                "comment": "",
+                "consent": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        record = ConsentRecord.objects.get()
+        self.assertEqual(record.version, "1.0")
+        self.assertTrue(record.text_hash)
+        self.assertTrue(record.phone_normalized.endswith("9000000102"))
+
+
+class AccessRolesTests(TestCase):
+    def setUp(self):
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="5", area=40)
+        self.meter = Meter.objects.create(
+            premise=self.premise, kind=Meter.Kind.COLD_WATER, serial="HVS-ACC-1", mpi_months=72
+        )
+
+        self.owner_user = get_user_model().objects.create_user(username="+79000000201")
+        self.owner = Person.objects.create(full_name="Владелец", phone="+7 900 000-02-01", user=self.owner_user)
+        Ownership.objects.create(premise=self.premise, person=self.owner)
+
+        self.tenant_user = get_user_model().objects.create_user(username="+79000000202")
+        self.tenant = Person.objects.create(
+            full_name="Арендатор", phone="+7 900 000-02-02", user=self.tenant_user,
+            role=Person.Role.TENANT,
+        )
+        self.tenancy = Tenancy.objects.create(
+            premise=self.premise, tenant=self.tenant, owner=self.owner,
+            can_submit_readings=False, is_active=True,
+        )
+
+        self.occupant_user = get_user_model().objects.create_user(username="+79000000203")
+        self.occupant = Person.objects.create(
+            full_name="Проживающий", phone="+7 900 000-02-03", user=self.occupant_user,
+            role=Person.Role.OCCUPANT,
+        )
+
+    def submit(self, user):
+        self.client.force_login(user)
+        return self.client.post(reverse("submit_reading"), {"meter": self.meter.pk, "value": "10"})
+
+    def test_tenant_without_permission_cannot_submit(self):
+        self.submit(self.tenant_user)
+        self.assertFalse(self.meter.readings.exists())
+
+    def test_tenant_with_permission_can_submit(self):
+        self.tenancy.can_submit_readings = True
+        self.tenancy.save()
+
+        self.submit(self.tenant_user)
+
+        self.assertTrue(self.meter.readings.exists())
+
+    def test_tenant_sees_meter_in_cabinet(self):
+        self.client.force_login(self.tenant_user)
+        response = self.client.get(reverse("my_meters"))
+
+        self.assertContains(response, "HVS-ACC-1")
+        self.assertContains(response, "арендатор")
+
+    def test_occupant_needs_delegation(self):
+        self.submit(self.occupant_user)
+        self.assertFalse(self.meter.readings.exists())
+
+        ReadingDelegation.objects.create(
+            premise=self.premise, owner=self.owner, delegate=self.occupant, is_active=True
+        )
+
+        self.client.force_login(self.occupant_user)
+        self.client.post(reverse("submit_reading"), {"meter": self.meter.pk, "value": "10"})
+        self.assertTrue(self.meter.readings.exists())
+
+    def test_stranger_cannot_open_meter(self):
+        stranger = get_user_model().objects.create_user(username="+79000000204")
+        Person.objects.create(full_name="Чужой", phone="+7 900 000-02-04", user=stranger)
+        self.client.force_login(stranger)
+
+        response = self.client.get(reverse("meter_detail", args=[self.meter.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_keeps_full_access(self):
+        self.submit(self.owner_user)
+        self.assertTrue(self.meter.readings.exists())
+
+
+class EsiaTests(TestCase):
+    def setUp(self):
+        from core.models import EsiaSettings
+
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.user = get_user_model().objects.create_user(username="esia_user")
+        self.person = Person.objects.create(
+            full_name="Госуслугов Г. Г.", phone="+7 900 000-03-01",
+            phone_normalized="+79000000301", user=self.user, esia_id="12345678900",
+        )
+        self.settings = EsiaSettings.get()
+        self.settings.is_enabled = True
+        self.settings.mock_mode = True
+        self.settings.save()
+
+    def test_mock_login_by_snils(self):
+        response = self.client.post("/esia/login/", {"esia_id": "12345678900"})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+
+    def test_unknown_snils_redirects_to_login(self):
+        response = self.client.post("/esia/login/", {"esia_id": "00000000000"})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_link_esia_to_self(self):
+        other = Person.objects.create(full_name="Без ЕСИА", phone="+7 900 000-03-02")
+        user = get_user_model().objects.create_user(username="link_user")
+        other.user = user
+        other.save()
+
+        self.client.force_login(user)
+        self.client.post("/my/esia/", {"esia_id": "98765432100"})
+
+        other.refresh_from_db()
+        self.assertEqual(other.esia_id, "98765432100")
+        self.assertTrue(other.esia_linked_at)
+
+
+class OperationsTests(TestCase):
+    def test_backup_creates_file_and_rotates(self):
+        import tempfile
+        from pathlib import Path
+
+        from django.core.management import call_command
+
+        work = tempfile.mkdtemp()
+        call_command("backup_db", "--dir", work, "--keep", "2", verbosity=0)
+        call_command("backup_db", "--dir", work, "--keep", "2", verbosity=0)
+        call_command("backup_db", "--dir", work, "--keep", "2", verbosity=0)
+
+        files = list(Path(work).glob("db-*"))
+        self.assertLessEqual(len(files), 2)
+
+    def test_security_check_runs(self):
+        from django.core.management import call_command
+
+        call_command("security_check", verbosity=0)

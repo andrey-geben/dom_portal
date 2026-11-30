@@ -76,6 +76,12 @@ def create_ticket(request):
             )
 
         notify_new_ticket(ticket)
+        try:
+            from giszhkh.outbox import enqueue_ticket
+
+            enqueue_ticket(ticket)
+        except Exception:
+            pass
         messages.success(
             request,
             f"Заявка №{ticket.number} принята. Срок реакции — {ticket.due_at:%d.%m.%Y %H:%M}.",
@@ -189,4 +195,49 @@ def desk_ticket(request, pk):
             "statuses": Ticket.Status.choices,
             "house": House.objects.first(),
         },
+    )
+
+
+@desk_required
+def desk_ticket_journal(request):
+    """Печатная форма журнала заявок за месяц."""
+    from datetime import date
+
+    from django.http import HttpResponse
+
+    from core.models import House
+    from .pdf import build_journal_pdf
+    from .models import Ticket
+
+    house = House.objects.first()
+    today = date.today()
+    try:
+        year = int(request.GET.get("year", today.year))
+        month = int(request.GET.get("month", today.month))
+    except (TypeError, ValueError):
+        year, month = today.year, today.month
+    year = max(2000, min(year, 2100))
+    month = max(1, min(month, 12))
+
+    start = date(year, month, 1)
+    end = date(year + (month == 12), month % 12 + 1, 1)
+
+    tickets = (
+        Ticket.objects.select_related("author")
+        .filter(created_at__date__gte=start, created_at__date__lt=end)
+        .order_by("created_at")
+    )
+    if house is not None:
+        tickets = tickets.filter(house=house)
+
+    if request.GET.get("format") == "pdf":
+        content = build_journal_pdf(list(tickets), house, year, month)
+        response = HttpResponse(content, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="journal-{year}-{month:02d}.pdf"'
+        return response
+
+    return render(
+        request,
+        "tickets/journal_print.html",
+        {"tickets": tickets, "house": house, "year": year, "month": month},
     )

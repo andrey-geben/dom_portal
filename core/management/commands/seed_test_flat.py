@@ -15,7 +15,10 @@ class Command(BaseCommand):
             self.stderr.write("Нет дома — сначала выполните seed_demo.")
             return
 
-        admin = get_user_model().objects.filter(is_superuser=True).order_by("id").first()
+        admin = (
+            get_user_model().objects.filter(is_superuser=True, username="admin").first()
+            or get_user_model().objects.filter(is_superuser=True).order_by("id").first()
+        )
         if admin is None:
             self.stderr.write("Нет суперпользователя — сначала создайте администратора.")
             return

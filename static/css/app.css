@@ -1045,3 +1045,24 @@ body {
   .print-doc { max-width: none; }
   .print-doc h1 { font-size: 16pt; }
 }
+
+.ukep-form { display: flex; gap: 8px; align-items: center; }
+.ukep-form .input { max-width: 220px; }
+
+/* Голосование ОСС */
+.vote-options { display: flex; gap: 10px; flex-wrap: wrap; }
+.vote-option {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 2px solid var(--ink); background: #fffdf7;
+  padding: 8px 14px; cursor: pointer; border-radius: 2px;
+  font-size: 14px;
+}
+.vote-option input { accent-color: var(--accent); width: 16px; height: 16px; }
+.vote-option:has(input:checked) { background: var(--accent); color: #fff8e6; }
+
+/* Домовой чат */
+.poll-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.poll-bar { flex: 1; height: 10px; background: #e6dcc6; border: 1px solid var(--ink); position: relative; }
+.poll-bar > span { display: block; height: 100%; background: var(--accent); }
+.inline-form { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.appeal-block { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 8px; }

@@ -48,5 +48,21 @@
     <button class="btn btn-wide" type="submit">Подписать акт</button>
   </form>
   <p class="muted">Подписывая, вы подтверждаете, что работы приняты, и действуете по соглашению об использовании ПЭП.</p>
+
+  {% if act.deadline %}
+    <p class="muted">Срок подписания: до {{ act.deadline|date:"d.m.Y" }}. По истечении срока акт считается оформленным со стороны собственников.</p>
+  {% endif %}
+
+  <h2>Мотивированный отказ</h2>
+  <p class="muted">Если работы не приняты — опишите причину. Отказ уйдёт правлению и будет зафиксирован в журнале актов.</p>
+  <form method="post" action="{% url 'my_act_reject' act.pk %}" class="stack-form">
+    {% csrf_token %}
+    <div class="form-row">
+      <label class="field-label" for="reason">Причина отказа</label>
+      <textarea class="input" id="reason" name="reason" rows="3" required
+                placeholder="Например: не выполнена промывка стояка во 2 подъезде"></textarea>
+    </div>
+    <button class="btn btn-ghost btn-wide" type="submit">Отказаться от подписания</button>
+  </form>
 </section>
 {% endblock %}

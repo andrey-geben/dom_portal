@@ -78,7 +78,8 @@ class Act(models.Model):
         DRAFT = "draft", "Черновик"
         SIGNING = "signing", "На подписании"
         SIGNED = "signed", "Подписан"
-        REJECTED = "rejected", "Отклонён"
+        REJECTED = "rejected", "Мотивированный отказ"
+        EXPIRED = "expired", "Оформлен по истечении срока"
 
     house = models.ForeignKey(House, on_delete=models.CASCADE, related_name="acts", verbose_name="дом")
     number = models.CharField("номер акта", max_length=40)
@@ -98,6 +99,15 @@ class Act(models.Model):
     )
 
     comment = models.TextField("замечания", blank=True)
+    deadline = models.DateField("срок подписания", null=True, blank=True)
+    rejection_reason = models.TextField("причина отказа", blank=True)
+    rejected_at = models.DateTimeField("отказ получен", null=True, blank=True)
+    pdf = models.FileField(
+        "PDF подписанного акта",
+        upload_to="acts/%Y/%m/",
+        blank=True,
+        help_text="Формируется автоматически после подписания.",
+    )
     sign_code_hash = models.CharField("хэш кода подписания", max_length=64, blank=True)
     sign_code_sent_at = models.DateTimeField("код отправлен", null=True, blank=True)
     signed_at = models.DateTimeField("подписан", null=True, blank=True)
@@ -171,6 +181,34 @@ class Act(models.Model):
         self.save(update_fields=["status", "signed_at", "document_hash", "sign_code_hash"])
         return signature
 
+    def reject(self, reason: str) -> None:
+        """Мотивированный отказ представителя собственников."""
+        if self.status != Act.Status.SIGNING:
+            raise ValueError("Отказаться можно только от акта на подписании.")
+        reason = (reason or "").strip()
+        if not reason:
+            raise ValueError("Укажите причину отказа.")
+        self.status = Act.Status.REJECTED
+        self.rejection_reason = reason
+        self.rejected_at = timezone.now()
+        self.sign_code_hash = ""
+        self.save(update_fields=["status", "rejection_reason", "rejected_at", "sign_code_hash"])
+
+    def expire_if_due(self) -> bool:
+        """По истечении срока без ответа акт считается оформленным со стороны собственников."""
+        if self.status != Act.Status.SIGNING or not self.deadline:
+            return False
+        if timezone.localdate() <= self.deadline:
+            return False
+        self.status = Act.Status.EXPIRED
+        self.signed_at = timezone.now()
+        self.document_hash = self.content_hash()
+        self.sign_code_hash = ""
+        self.save(update_fields=["status", "signed_at", "document_hash", "sign_code_hash"])
+        return True
+
+    SIGN_DEADLINE_DAYS = 30
+
 
 class ActItem(models.Model):
     act = models.ForeignKey(Act, on_delete=models.CASCADE, related_name="items", verbose_name="акт")
@@ -179,6 +217,15 @@ class ActItem(models.Model):
     unit = models.CharField("единица", max_length=20, default="м²")
     quantity = models.DecimalField("объём", max_digits=10, decimal_places=3, default=0)
     price = models.DecimalField("цена, ₽", max_digits=10, decimal_places=2, default=0)
+    defect = models.ForeignKey(
+        "inspections.Defect",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="act_items",
+        verbose_name="дефект",
+    )
+    source_note = models.CharField("основание", max_length=150, blank=True)
 
     class Meta:
         verbose_name = "работа в акте"
@@ -200,10 +247,29 @@ class ActSignature(models.Model):
         REPRESENTATIVE = "resident", "Представитель собственников"
         CONTRACTOR = "contractor", "Управляющая организация"
 
+    class Method(models.TextChoices):
+        PEP = "pep", "Простая электронная подпись"
+        NEP = "nep", "Усиленная неквалифицированная ЭП"
+        UKEP = "ukep", "Усиленная квалифицированная ЭП"
+
     act = models.ForeignKey(Act, on_delete=models.CASCADE, related_name="signatures", verbose_name="акт")
     person = models.ForeignKey(Person, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="подписант")
     role = models.CharField("роль", max_length=12, choices=Role.choices)
-    method = models.CharField("способ", max_length=20, default="ПЭП")
+    method = models.CharField("способ", max_length=8, choices=Method.choices, default=Method.PEP)
+    certificate = models.CharField(
+        "сертификат / отпечаток",
+        max_length=120,
+        blank=True,
+        help_text="Для УКЭП: серийный номер или отпечаток сертификата.",
+    )
+    cms_file = models.FileField(
+        "файл подписи (CMS)", upload_to="acts/signatures/%Y/%m/", blank=True
+    )
+    certificate_subject = models.CharField("владелец сертификата", max_length=300, blank=True)
+    certificate_issuer = models.CharField("издатель сертификата", max_length=300, blank=True)
+    certificate_valid_to = models.DateField("сертификат действует до", null=True, blank=True)
+    verified = models.BooleanField("подпись проверена", default=False)
+    verification_note = models.CharField("результат проверки", max_length=300, blank=True)
     document_hash = models.CharField("контрольная сумма", max_length=64)
     ip = models.CharField("IP", max_length=45, blank=True)
     user_agent = models.CharField("браузер", max_length=300, blank=True)
