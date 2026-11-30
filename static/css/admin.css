@@ -394,3 +394,43 @@ table thead th,
 #content-main .module table td:last-child {
   background: #f8f1e2 !important;
 }
+
+/* Ссылки в контенте админки: тёмно-красные вместо голубых */
+#content a:link,
+#content a:visited,
+#content a:active,
+#content-main a:link,
+#content-main a:visited,
+.module a:link,
+.module a:visited,
+.results a:link,
+.results a:visited,
+#changelist-filter a,
+#nav-sidebar a,
+.selector a,
+.paginator a,
+a.addlink,
+a.changelink {
+  color: #8f1d1d !important;
+}
+#content a:hover,
+#content-main a:hover,
+#nav-sidebar a:hover {
+  color: #a51c1d !important;
+}
+/* Кнопки-действия и шапка остаются светлыми */
+.object-tools a,
+.object-tools a:link,
+.object-tools a:visited,
+.button,
+input[type=submit],
+button {
+  color: #fff8e6 !important;
+}
+#header a,
+#header a:link,
+#header a:visited,
+.breadcrumbs a,
+.breadcrumbs a:link {
+  color: #ffd76a !important;
+}
