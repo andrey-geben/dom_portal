@@ -1,9 +1,12 @@
-﻿from unittest.mock import patch
+from unittest.mock import patch
 from datetime import date
 from unittest.mock import Mock, patch
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
+from core.models import House, Person
 from giszhkh.client import probe
 from giszhkh.models import GisSettings
 
@@ -143,7 +146,7 @@ class SyncHousesTests(TestCase):
         {"guid": "h-2", "address": "ул. Садовая, 54", "city": "Нижний Тагил", "floors": "9"},
     ], {"name": "ТСЖ «На садовой»", "phone": "+7 (3435) 41-20-52", "email": "info@sadovaya52.ru"}))
     def test_sync_creates_houses_with_coordinates(self, mocked_fetch, mocked_geocode):
-        from core.models import House, PortalSettings
+        from core.models import House, Person, PortalSettings
         from giszhkh.sync import sync_houses
 
         message = sync_houses(force=True)
@@ -177,7 +180,7 @@ class SyncHousesTests(TestCase):
         {"guid": "h-1", "address": "ул. Садовая, 52", "city": "Нижний Тагил", "floors": "14"},
     ], {}))
     def test_repeat_force_updates_instead_of_duplicating(self, mocked_fetch, mocked_geocode):
-        from core.models import House
+        from core.models import House, Person
         from giszhkh.sync import sync_houses
 
         sync_houses(force=True)
@@ -240,7 +243,7 @@ class OrganizationNameTests(TestCase):
 
 class OutboxTests(TestCase):
     def setUp(self):
-        from core.models import House, Person, Premise
+        from core.models import House, Person, Person, Premise
         from meters.models import Meter, Reading
         from giszhkh.models import GisSettings
 
@@ -285,7 +288,7 @@ class OutboxTests(TestCase):
 
 class IntegrationLogTests(TestCase):
     def setUp(self):
-        from core.models import House
+        from core.models import House, Person
         from giszhkh.models import GisMessage, GisSettings
 
         House.objects.create(address="ул. Садовая, 52")
@@ -327,3 +330,36 @@ class IntegrationLogTests(TestCase):
         record = GisExchangeLog.objects.get()
         self.assertFalse(record.ok)
         self.assertEqual(record.response_status, 500)
+
+
+class GisCheckPageTests(TestCase):
+    def setUp(self):
+        from giszhkh.models import GisSettings
+
+        self.staff = get_user_model().objects.create_user(username="gis_check", is_staff=True)
+        settings = GisSettings.get()
+        settings.is_enabled = True
+        settings.mock_mode = True
+        settings.org_guid = "00000000-0000-0000-0000-000000000001"
+        settings.save()
+
+    def test_check_page_and_button(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("desk_gis"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Проверить подключение")
+
+    def test_mock_check_reports_success(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse("desk_gis"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Демо-режим")
+        self.assertContains(response, "подключение работает")
+
+    def test_page_requires_staff(self):
+        resident = get_user_model().objects.create_user(username="+79000001301")
+        Person.objects.create(full_name="Проверов П. П.", phone="+7 900 000-13-01", user=resident)
+        self.client.force_login(resident)
+
+        self.assertEqual(self.client.get(reverse("desk_gis")).status_code, 302)

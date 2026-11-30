@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Подключение к ГИС ЖКХ · Правление{% endblock %}
+
+{% block content %}
+<section class="head-row">
+  <div>
+    <div class="eyebrow"><a href="{% url 'desk' %}">← Правление</a></div>
+    <h1>Подключение к ГИС ЖКХ</h1>
+    <div class="sub">Проверка адреса, сертификата и ответа шлюза.</div>
+  </div>
+  <div class="head-note">
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn" type="submit">Проверить подключение</button>
+    </form>
+    <a class="btn btn-small btn-ghost" href="/admin/giszhkh/gissettings/">Настройки</a>
+  </div>
+</section>
+
+{% if messages %}
+  {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<section class="hint-card">
+  <b>Настройки.</b> Интеграция: {% if settings.is_enabled %}включена{% else %}выключена{% endif %} ·
+  режим: {% if settings.mock_mode %}демо (без сети){% else %}рабочий{% endif %} ·
+  адрес: <code>{{ settings.effective_endpoint|default:"не задан" }}</code> ·
+  организация: <code>{{ settings.org_guid|default:"не заполнена" }}</code><br>
+  Последняя проверка:
+  {% if settings.last_check_at %}
+    {{ settings.last_check_at|date:"d.m.Y H:i" }} —
+    {% if settings.last_check_ok %}<span class="ok">успешно</span>{% else %}<span class="text-warn">ошибка</span>{% endif %}
+    ({{ settings.last_check_message }})
+  {% else %}не проводилась{% endif %}
+</section>
+
+{% if result %}
+  <section class="table-card">
+    <table class="meters">
+      <thead><tr><th>Шаг</th><th>Результат</th><th>Детали</th></tr></thead>
+      <tbody>
+        {% for step in result.steps %}
+        <tr>
+          <td>{{ step.name }}</td>
+          <td>{% if step.ok %}<span class="ok">ок</span>{% else %}<span class="text-warn">ошибка</span>{% endif %}</td>
+          <td class="muted">{{ step.detail|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td><b>Итог</b></td>
+          <td colspan="2">
+            {% if result.ok %}<b class="ok">подключение работает</b>{% else %}<b class="text-warn">{{ result.message }}</b>{% endif %}
+            {% if result.status %} · HTTP {{ result.status }}{% endif %}
+            {% if result.duration_ms %} · {{ result.duration_ms }} мс{% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  {% if result.body %}
+    <section class="hint-card">
+      <b>Ответ шлюза (фрагмент):</b>
+      <pre class="log-pre">{{ result.body }}</pre>
+    </section>
+  {% endif %}
+{% endif %}
+
+<section class="table-card">
+  <table class="meters">
+    <thead><tr><th>Время</th><th>Адрес</th><th>Код</th><th>Успех</th><th>Ошибка</th><th>мс</th></tr></thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td>{{ log.created_at|date:"d.m.Y H:i:s" }}</td>
+        <td class="muted">{{ log.endpoint|truncatechars:40 }}</td>
+        <td>{{ log.response_status|default:"—" }}</td>
+        <td>{% if log.ok %}<span class="ok">да</span>{% else %}<span class="text-warn">нет</span>{% endif %}</td>
+        <td class="muted">{{ log.error|default:"—"|truncatechars:60 }}</td>
+        <td>{{ log.duration_ms }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">Обменов ещё не было</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<style>.log-pre { max-height: 240px; overflow: auto; font-size: 11.5px; white-space: pre-wrap; }</style>
+{% endblock %}

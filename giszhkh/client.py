@@ -206,3 +206,97 @@ def _certificate(settings_obj: GisSettings) -> tuple[str | None, str | None]:
     if not os.path.exists(path):
         return None, "Файл сертификата не найден на диске."
     return path, None
+
+
+def diagnose(settings_obj: GisSettings | None = None) -> dict:
+    """Расширенная проверка подключения с шагами и журналом обмена."""
+    settings_obj = settings_obj or GisSettings.get()
+    result = {
+        "ok": False,
+        "steps": [],
+        "status": None,
+        "duration_ms": 0,
+        "error": "",
+        "endpoint": settings_obj.effective_endpoint or "",
+        "body": "",
+    }
+
+    def step(name: str, ok: bool, detail: str = "") -> None:
+        result["steps"].append({"name": name, "ok": ok, "detail": detail})
+
+    step("Интеграция включена", settings_obj.is_enabled)
+    if not settings_obj.is_enabled:
+        result["error"] = "Интеграция выключена в настройках."
+        _save_check(settings_obj, result)
+        return result
+
+    step("Идентификатор организации (orgPPAGUID)", bool(settings_obj.org_guid), settings_obj.org_guid or "не заполнен")
+    if not settings_obj.org_guid:
+        result["error"] = "Не заполнен orgPPAGUID."
+        _save_check(settings_obj, result)
+        return result
+
+    endpoint = result["endpoint"]
+    step("Адрес SOAP-сервиса", bool(endpoint), endpoint or "не задан")
+    if not endpoint:
+        result["error"] = "Не задан адрес SOAP-сервиса."
+        _save_check(settings_obj, result)
+        return result
+
+    cert, cert_error = _certificate(settings_obj)
+    step("Сертификат УКЭП", cert_error is None, cert_error or "загружен")
+    if cert_error:
+        result["error"] = cert_error
+        _save_check(settings_obj, result)
+        return result
+
+    if settings_obj.mock_mode:
+        step("Демо-режим", True, "сетевые запросы не выполняются")
+        result["ok"] = True
+        result["message"] = "Демо-режим: настройки заполнены, сеть не проверялась."
+        _save_check(settings_obj, result)
+        return result
+
+    from .integration_log import finish_exchange, log_exchange
+
+    import time
+
+    record, started = log_exchange(endpoint, "GET ?wsdl (проверка подключения)")
+    try:
+        response = requests.get(
+            endpoint.rstrip("/") + "?wsdl",
+            timeout=settings_obj.timeout_seconds,
+            cert=cert,
+            verify=True,
+            headers={"Accept": "text/xml, application/xml"},
+        )
+        result["duration_ms"] = int((time.monotonic() - started) * 1000)
+        result["status"] = response.status_code
+        result["body"] = (response.text or "")[:600]
+        step("Ответ сервиса", response.status_code == 200, f"HTTP {response.status_code}")
+        result["ok"] = response.status_code == 200
+        if not result["ok"]:
+            result["error"] = f"Сервис вернул HTTP {response.status_code}."
+        finish_exchange(record, started, status=response.status_code, body=response.text)
+    except requests.RequestException as exc:
+        result["duration_ms"] = int((time.monotonic() - started) * 1000)
+        result["error"] = str(exc)[:300]
+        step("Соединение", False, result["error"])
+        finish_exchange(record, started, error=result["error"])
+
+    _save_check(settings_obj, result)
+    return result
+
+
+def _save_check(settings_obj: GisSettings, result: dict) -> None:
+    from django.utils import timezone
+
+    if result["ok"]:
+        message = f"Подключение работает, HTTP {result['status']}, {result['duration_ms']} мс."
+    else:
+        message = result["error"] or "Проверка не пройдена."
+    settings_obj.last_check_at = timezone.now()
+    settings_obj.last_check_ok = result["ok"]
+    settings_obj.last_check_message = message[:300]
+    settings_obj.save(update_fields=["last_check_at", "last_check_ok", "last_check_message"])
+    result["message"] = message

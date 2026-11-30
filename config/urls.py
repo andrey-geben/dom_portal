@@ -9,6 +9,7 @@ from meters import views as meter_views
 from reports import views as report_views
 from tickets import views as ticket_views
 from video import views as video_views
+from giszhkh import views as gis_views
 
 urlpatterns = [
     path("", core_views.home, name="home"),
@@ -22,6 +23,7 @@ urlpatterns = [
     path("my/ownership/", core_views.my_ownership, name="my_ownership"),
     path("desk/proofs/", core_views.desk_proofs, name="desk_proofs"),
     path("desk/demo/", core_views.desk_demo, name="desk_demo"),
+    path("desk/gis/", gis_views.desk_gis, name="desk_gis"),
     path("desk/demo/clear/", core_views.desk_demo_clear, name="desk_demo_clear"),
     path("register/", core_views.register, name="register"),
     path("desk/", core_views.desk, name="desk"),

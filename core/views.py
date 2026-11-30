@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+﻿from datetime import date, timedelta
 import base64
 import binascii
 import json
@@ -898,7 +898,7 @@ def desk_demo(request):
         {"title": "Права собственности", "count": OwnershipProof.objects.count(), "unit": "документов",
          "url": reverse("desk_proofs"), "note": "подтверждение для заочного ОСС"},
         {"title": "ГИС ЖКХ", "count": GisMessage.objects.count(), "unit": "сообщений",
-         "url": "/admin/giszhkh/gismessage/", "note": "очередь обмена"},
+         "url": reverse("desk_gis"), "note": "проверка подключения и очередь"},
         {"title": "Аудит ПДн", "count": AuditEvent.objects.count(), "unit": "событий",
          "url": "/admin/core/auditevent/", "note": "журнал доступа"},
         {"title": "Согласия", "count": ConsentRecord.objects.count(), "unit": "записей",
