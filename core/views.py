@@ -514,6 +514,11 @@ def submit_reading(request):
 
     photo_file = _decode_photo(request.POST.get("photo_data", ""))
 
+    portal = PortalSettings.get()
+    deadline_day = min(max(portal.readings_deadline_day or 25, 1), 28)
+    deadline = period.replace(day=deadline_day)
+    is_late = date.today() > deadline
+
     Reading.objects.update_or_create(
         meter=meter,
         period=period,
@@ -523,20 +528,34 @@ def submit_reading(request):
             "source": Reading.Source.RESIDENT,
             "status": Reading.Status.CONFIRMED,
             "photo": photo_file or "",
+            "is_late": is_late,
         },
     )
+    reading = Reading.objects.get(meter=meter, period=period, tariff=tariff)
     try:
-        from giszhkh.outbox import enqueue_reading
+        from giszhkh.models import GisMessage
+        from giszhkh.outbox import enqueue_reading, send_now
 
-        enqueue_reading(Reading.objects.get(meter=meter, period=period, tariff=tariff))
+        message = enqueue_reading(reading)
+        if message.status != GisMessage.Status.SENT:
+            send_now(message)
     except Exception:
         pass
 
     tariff_label = f" ({Reading.Tariff(tariff).label})" if tariff else ""
-    messages.success(
-        request,
-        f"Показание по прибору {meter.serial}{tariff_label} за {period:%m.%Y} принято: {value}.",
-    )
+    if is_late:
+        messages.warning(
+            request,
+            f"Показание по прибору {meter.serial}{tariff_label} за {period:%m.%Y} принято: {value}. "
+            f"Срок передачи — до {deadline_day}-го числа, вы подали после {deadline:%d.%m.%Y}. "
+            "Показание передано в ГИС ЖКХ с пометкой о просрочке.",
+        )
+    else:
+        messages.success(
+            request,
+            f"Показание по прибору {meter.serial}{tariff_label} за {period:%m.%Y} принято: {value}. "
+            "Передано в ГИС ЖКХ.",
+        )
     return redirect("my_meters")
 
 

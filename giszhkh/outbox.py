@@ -103,3 +103,47 @@ def build_meeting_payload(meeting) -> str:
 
 def enqueue_meeting(meeting) -> GisMessage:
     return enqueue(GisMessage.Kind.MEETING, meeting.pk, build_meeting_payload(meeting))
+
+
+def send_now(message) -> bool:
+    """Отправить сообщение немедленно (или отметить отправленным в демо-режиме)."""
+    from django.utils import timezone
+
+    from .models import GisMessage, GisSettings
+
+    settings_obj = GisSettings.get()
+    if not settings_obj.is_enabled:
+        return False
+
+    message.attempts += 1
+
+    if settings_obj.mock_mode:
+        message.status = GisMessage.Status.SENT
+        message.sent_at = timezone.now()
+        message.last_error = ""
+        message.save()
+        return True
+
+    try:
+        import requests
+
+        response = requests.post(
+            settings_obj.endpoint_url,
+            data=message.payload.encode("utf-8"),
+            headers={"Content-Type": "application/xml", "SOAPAction": settings_obj.soap_action},
+            timeout=settings_obj.timeout,
+        )
+        if response.ok:
+            message.status = GisMessage.Status.SENT
+            message.sent_at = timezone.now()
+            message.last_error = ""
+            message.save()
+            return True
+        message.status = GisMessage.Status.ERROR
+        message.last_error = f"HTTP {response.status_code}"[:300]
+    except Exception as exc:  # noqa: BLE001
+        message.status = GisMessage.Status.ERROR
+        message.last_error = str(exc)[:300]
+
+    message.save()
+    return False

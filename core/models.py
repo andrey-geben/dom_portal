@@ -39,6 +39,10 @@ class House(models.Model):
     management_phone = models.CharField("телефон УК/ТСЖ", max_length=40, blank=True)
     management_email = models.EmailField("email УК/ТСЖ", blank=True)
     management_hours = models.CharField("часы работы", max_length=120, blank=True)
+    readings_deadline_day = models.PositiveSmallIntegerField(
+        "дата приёма показаний", default=25,
+        help_text="До какого числа месяца житель должен передать показания.",
+    )
     max_bot_token = models.CharField(
         "токен бота МАКС", max_length=300, blank=True,
         help_text="Токен из кабинета MAX для бизнеса. Хранится только на сервере.",
@@ -155,6 +159,10 @@ class PortalSettings(models.Model):
     company_email = models.EmailField("email организации", blank=True)
     company_hours = models.CharField("часы работы", max_length=120, blank=True)
     company_address = models.CharField("адрес организации", max_length=200, blank=True)
+    readings_deadline_day = models.PositiveSmallIntegerField(
+        "дата приёма показаний", default=25,
+        help_text="До какого числа месяца житель должен передать показания.",
+    )
     max_bot_token = models.CharField(
         "токен бота МАКС", max_length=300, blank=True,
         help_text="Токен из кабинета MAX для бизнеса. Хранится только на сервере.",

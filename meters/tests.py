@@ -566,3 +566,43 @@ class ReadingPhotoTests(TestCase):
         self.assertContains(response, "dial-btn")
         self.assertContains(response, 'name="photo_data"')
 
+
+
+class LateReadingTests(TestCase):
+    def setUp(self):
+        from core.models import PortalSettings
+        from giszhkh.models import GisSettings
+
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="12", area=40)
+        self.user = get_user_model().objects.create_user(username="+79000001201")
+        self.person = Person.objects.create(
+            full_name="Позднов П. П.", phone="+7 900 000-12-01",
+            phone_normalized="+79000001201", user=self.user,
+        )
+        Ownership.objects.create(premise=self.premise, person=self.person)
+        self.meter = Meter.objects.create(
+            premise=self.premise, kind=Meter.Kind.COLD_WATER, serial="HVS-LATE-1", mpi_months=72
+        )
+        portal = PortalSettings.get()
+        portal.readings_deadline_day = 1
+        portal.save()
+        settings = GisSettings.get()
+        settings.is_enabled = True
+        settings.mock_mode = True
+        settings.save()
+
+    def test_late_reading_marked_and_sent_to_gis(self):
+        from giszhkh.models import GisMessage
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("submit_reading"), {"meter": self.meter.pk, "value": "15"}, follow=True
+        )
+
+        reading = self.meter.readings.get()
+        self.assertTrue(reading.is_late)
+        self.assertContains(response, "с пометкой о просрочке")
+        message = GisMessage.objects.filter(kind=GisMessage.Kind.READING).first()
+        self.assertIsNotNone(message)
+        self.assertEqual(message.status, GisMessage.Status.SENT)

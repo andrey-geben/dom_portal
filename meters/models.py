@@ -1,4 +1,4 @@
-"""Приборы учёта и показания."""
+﻿"""Приборы учёта и показания."""
 import calendar
 import uuid
 from datetime import date, timedelta
@@ -86,6 +86,10 @@ class Meter(models.Model):
         verbose_name="заявил",
     )
     submitted_at = models.DateTimeField("заявлен", null=True, blank=True)
+    is_late = models.BooleanField(
+        "подано после срока", default=False,
+        help_text="Показание принято после установленной даты приёма — передаётся с пометкой.",
+    )
     photo = models.ImageField("фото прибора", upload_to=meter_photo_path, blank=True)
     reject_reason = models.CharField("причина отклонения", max_length=200, blank=True)
 
@@ -209,6 +213,10 @@ class Reading(models.Model):
         "тариф", max_length=4, choices=Tariff.choices, blank=True, default=""
     )
     value = models.DecimalField("показание", max_digits=12, decimal_places=3)
+    is_late = models.BooleanField(
+        "подано после срока", default=False,
+        help_text="Показание принято после установленной даты приёма — передаётся с пометкой.",
+    )
     photo = models.ImageField(
         "фото счётчика",
         upload_to="readings/%Y/%m/",
