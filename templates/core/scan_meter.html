@@ -70,9 +70,8 @@
 </div>
 {% endblock %}
 
-<script id="prev-data" type="application/json">{{ previous_json|safe }}</script>
-
 {% block scripts %}
+<script id="prev-data" type="application/json">{{ previous_json|safe }}</script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
   (function () {
