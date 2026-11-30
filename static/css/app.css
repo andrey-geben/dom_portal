@@ -940,3 +940,5 @@ body {
   cursor: pointer;
 }
 .chip-candidate:hover { background: var(--accent); color: #fff8e6; }
+
+.checkbox { width: 18px; height: 18px; accent-color: var(--accent); }

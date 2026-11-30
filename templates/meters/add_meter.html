@@ -22,7 +22,7 @@
     {% csrf_token %}
 
     {% for field in form %}
-      <div class="form-row">
+      <div class="form-row" data-field="{{ field.name }}">
         <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
         {% if field.help_text %}<div class="muted">{{ field.help_text }}</div>{% endif %}
@@ -48,4 +48,24 @@
   <b>Зачем проверка.</b> Правление сверяет заводской номер, межповерочный интервал и документы,
   чтобы показания принимались корректно, а начисления не пришлось пересчитывать.
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const kind = document.getElementById("id_kind");
+    const row = document.querySelector('[data-field="is_two_tariff"]');
+    const checkbox = document.getElementById("id_is_two_tariff");
+    if (!kind || !row) return;
+
+    function sync() {
+      const isElectric = kind.value === "electric";
+      row.style.display = isElectric ? "" : "none";
+      if (!isElectric && checkbox) checkbox.checked = false;
+    }
+
+    kind.addEventListener("change", sync);
+    sync();
+  })();
+</script>
 {% endblock %}

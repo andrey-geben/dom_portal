@@ -323,6 +323,8 @@ def add_meter(request):
         meter.submitted_by = person
         meter.submitted_at = timezone.now()
         meter.status = Meter.Status.ACTIVE
+        if meter.kind != Meter.Kind.ELECTRICITY:
+            meter.is_two_tariff = False
         photo = form.cleaned_data.get("photo")
         if photo:
             meter.photo = photo

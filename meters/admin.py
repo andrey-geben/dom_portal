@@ -25,6 +25,13 @@ class MeterAdmin(admin.ModelAdmin):
         ("Прибор", {
             "fields": ("kind", "serial", "model_name", "installed_on", "verified_on", "mpi_months", "location"),
         }),
+        ("Тарификация", {
+            "fields": ("is_two_tariff",),
+            "description": (
+                "Только для электроэнергии. Включите, если счётчик двухтарифный: "
+                "житель будет подавать показания Т1 (день) и Т2 (ночь) отдельно."
+            ),
+        }),
         ("Где установлен", {
             "fields": ("premise", "house"),
             "description": "Для квартирного прибора выберите помещение. Для ОДПУ оставьте помещение пустым и укажите дом.",

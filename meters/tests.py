@@ -176,10 +176,13 @@ class ExportTests(TestCase):
         sheet = workbook.active
         self.assertEqual(sheet["A1"].value, "Показания приборов учёта за 11.2026")
         self.assertEqual(sheet["A3"].value, "Квартира")
+        self.assertEqual(sheet["C3"].value, "Тариф")
         self.assertEqual(sheet["A4"].value, "1")
-        self.assertEqual(sheet["D4"].value, 15)
-        self.assertEqual(sheet["E4"].value, 10)
-        self.assertEqual(sheet["F4"].value, 5)
+        self.assertEqual(sheet["C4"].value, "—")
+        self.assertEqual(sheet["D4"].value, "HVS-0001")
+        self.assertEqual(sheet["E4"].value, 15)
+        self.assertEqual(sheet["F4"].value, 10)
+        self.assertEqual(sheet["G4"].value, 5)
         self.assertEqual(sheet["A5"].value, None)
 
 
@@ -267,6 +270,38 @@ class MeterSubmissionTests(TestCase):
         self.client.post(reverse("submit_reading"), {"meter": meter.pk, "value": "10"})
 
         self.assertFalse(meter.readings.exists())
+
+    def submit_meter(self, kind, serial, two_tariff="on"):
+        self.client.force_login(self.user)
+        data = {
+            "premise": self.premise.pk,
+            "kind": kind,
+            "serial": serial,
+            "mpi_months": 72,
+        }
+        if two_tariff:
+            data["is_two_tariff"] = "on"
+        return self.client.post(reverse("add_meter"), data)
+
+    def test_electricity_can_be_two_tariff(self):
+        self.submit_meter(Meter.Kind.ELECTRICITY, "EL-T-100")
+
+        meter = Meter.objects.get(serial="EL-T-100")
+        self.assertTrue(meter.is_two_tariff)
+
+    def test_water_cannot_be_two_tariff(self):
+        self.submit_meter(Meter.Kind.COLD_WATER, "HVS-T-100")
+
+        meter = Meter.objects.get(serial="HVS-T-100")
+        self.assertFalse(meter.is_two_tariff)
+
+    def test_form_has_tariff_checkbox(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("add_meter"))
+
+        self.assertContains(response, 'id="id_is_two_tariff"')
+        self.assertContains(response, "Двухтарифный счётчик")
 
 
 class ScanMeterTests(TestCase):
