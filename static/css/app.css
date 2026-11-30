@@ -925,3 +925,18 @@ body {
   0%, 100% { box-shadow: 3px 3px 0 var(--ink); }
   50% { box-shadow: 0 0 0 6px rgba(143, 29, 29, .25), 3px 3px 0 var(--ink); }
 }
+
+/* Варианты распознанных показаний */
+.scan-candidates { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.chip-candidate {
+  font-family: "Oswald", "Arial Narrow", sans-serif;
+  font-size: 15px;
+  letter-spacing: .06em;
+  padding: 6px 14px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.chip-candidate:hover { background: var(--accent); color: #fff8e6; }

@@ -39,6 +39,7 @@
 
   <section class="scan-result">
     <div class="scan-status" id="status">Выберите фото — покажем распознанные цифры.</div>
+    <div class="scan-candidates" id="candidates"></div>
     <button class="btn btn-wide" type="button" id="recognize" disabled>Распознать цифры</button>
 
     <form method="post" action="{% url 'submit_reading' %}" class="stack-form">
@@ -68,6 +69,8 @@
   </section>
 </div>
 {% endblock %}
+
+<script id="prev-data" type="application/json">{{ previous_json|safe }}</script>
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -135,9 +138,74 @@
       context.putImageData(data, 0, 0);
     }
 
-    function pickDigits(text) {
-      const runs = (text.match(/\d{2,}/g) || []).sort(function (a, b) { return b.length - a.length; });
-      return runs.length ? runs[0] : "";
+    function collectCandidates(data) {
+      const previousMap = JSON.parse(document.getElementById("prev-data").textContent);
+      const tariffSelect = document.getElementById("tariff");
+      const tariff = tariffSelect ? tariffSelect.value : "";
+      const previousRaw = previousMap[tariff] || "";
+      const previous = previousRaw === "" ? null : parseFloat(previousRaw);
+      const maxDelta = {{ max_delta }};
+
+      const items = [];
+      const words = data.words || [];
+
+      words.forEach(function (word) {
+        const text = (word.text || "").trim();
+        if (!/^\d{4,8}$/.test(text)) return;
+
+        const bbox = word.bbox || {};
+        const cx = (bbox.x0 + bbox.x1) / 2;
+        const cy = (bbox.y0 + bbox.y1) / 2;
+        const inCenter =
+          cx > canvas.width * 0.12 && cx < canvas.width * 0.88 &&
+          cy > canvas.height * 0.15 && cy < canvas.height * 0.85;
+
+        let score = ((word.confidence || 50) / 100) * 2;
+        score += inCenter ? 3 : 0;
+        score += { 4: 0.5, 5: 2, 6: 2.5, 7: 1.5, 8: 0.5 }[text.length] || 0;
+
+        const value = parseInt(text, 10);
+        if (previous !== null) {
+          const delta = value - previous;
+          if (delta >= 0 && delta <= maxDelta) score += 4;
+          else if (delta < 0) score -= 2.5;
+          else score -= 2;
+        }
+
+        items.push({ text: text, value: value, score: score });
+      });
+
+      if (!items.length) {
+        (data.text || "").match(/\d{4,8}/g)?.forEach(function (text) {
+          items.push({ text: text, value: parseInt(text, 10), score: 1 });
+        });
+      }
+
+      const seen = new Set();
+      return items
+        .filter(function (item) {
+          if (seen.has(item.value)) return false;
+          seen.add(item.value);
+          return true;
+        })
+        .sort(function (a, b) { return b.score - a.score; })
+        .slice(0, 4);
+    }
+
+    function showCandidates(list) {
+      const box = document.getElementById("candidates");
+      box.innerHTML = "";
+      list.forEach(function (item) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip-candidate";
+        chip.textContent = item.text;
+        chip.addEventListener("click", function () {
+          valueInput.value = item.text;
+          setStatus("Выбрано показание: " + item.text, false);
+        });
+        box.appendChild(chip);
+      });
     }
 
     button.addEventListener("click", async function () {
@@ -162,10 +230,16 @@
         const result = await worker.recognize(canvas);
         await worker.terminate();
 
-        const digits = pickDigits(result.data.text || "");
-        if (digits) {
-          valueInput.value = digits;
-          setStatus("Распознано: " + digits + ". Проверьте и отправьте.", false);
+        const candidates = collectCandidates(result.data);
+        if (candidates.length) {
+          valueInput.value = candidates[0].text;
+          showCandidates(candidates);
+          setStatus(
+            "Найдено чисел: " + candidates.length +
+            ". Подставлено " + candidates[0].text +
+            ". Если это не показание — выберите другое.",
+            false
+          );
         } else {
           setStatus("Цифры не распознаны. Сфотографируйте ближе или введите вручную.", true);
         }

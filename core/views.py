@@ -1,4 +1,5 @@
 from datetime import date
+import json
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -362,7 +363,22 @@ def scan_meter(request, pk):
         raise Http404("Прибор не найден")
 
     period = date.today().replace(day=1)
-    last = meter.readings.exclude(period=period).order_by("-period").first()
+    last = meter.readings.filter(tariff="").order_by("-period").first()
+
+    def previous_for(tariff: str):
+        row = (
+            meter.readings.filter(tariff=tariff)
+            .exclude(period=period)
+            .order_by("-period")
+            .first()
+        )
+        return str(row.value) if row else ""
+
+    previous_map = {
+        "": previous_for(""),
+        "t1": previous_for("t1"),
+        "t2": previous_for("t2"),
+    }
 
     return render(
         request,
@@ -372,6 +388,8 @@ def scan_meter(request, pk):
             "last": last,
             "period": period,
             "mode": request.GET.get("mode", ""),
+            "previous_json": json.dumps(previous_map),
+            "max_delta": settings.MAX_MONTHLY_DELTA,
             "house": House.objects.first(),
         },
     )
