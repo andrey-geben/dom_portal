@@ -280,3 +280,76 @@ table thead th,
   background: #f8f1e2 !important;
   color: #1c1713 !important;
 }
+
+/* Боковое меню и фильтры — принудительно светлые */
+#nav-sidebar,
+.toggle-nav-sidebar {
+  background: #f2e9d8 !important;
+  color: #1c1713 !important;
+  border-color: #c9b795 !important;
+}
+#nav-sidebar .module,
+#nav-sidebar .module caption,
+#nav-sidebar caption,
+#nav-sidebar .app-acts caption {
+  background: #8f1d1d !important;
+  color: #f8f1e2 !important;
+}
+#nav-sidebar a,
+#nav-sidebar .section a,
+#nav-sidebar .addlink {
+  color: #8f1d1d !important;
+}
+#nav-sidebar a:hover,
+#nav-sidebar .current-app .section a,
+#nav-sidebar .current-model a {
+  color: #a51c1d !important;
+  text-decoration: underline;
+}
+#nav-sidebar .current-app caption {
+  background: #a51c1d !important;
+}
+#changelist-filter h2,
+#changelist-filter h3 {
+  background: #a51c1d !important;
+  color: #f8f1e2 !important;
+  padding: 7px 10px !important;
+  margin: 0 !important;
+}
+#changelist-filter ul,
+#changelist-filter details,
+#changelist-filter .filter-panel {
+  background: #f8f1e2 !important;
+  color: #1c1713 !important;
+}
+#changelist-filter li,
+#changelist-filter li a {
+  color: #8f1d1d !important;
+}
+#changelist-filter li.selected a {
+  color: #1c1713 !important;
+  font-weight: 600;
+}
+.breadcrumbs {
+  background: #a51c1d !important;
+  color: #f8f1e2 !important;
+}
+.breadcrumbs a { color: #ffd76a !important; }
+
+/* Заголовки фильтров: Django 5.2 рисует их через summary/details */
+#changelist-filter summary,
+#changelist-filter h2,
+#changelist-filter h3 {
+  background: #a51c1d !important;
+  color: #f8f1e2 !important;
+  font-weight: 600 !important;
+  padding: 8px 10px !important;
+  margin: 0 !important;
+  display: block !important;
+  list-style: none !important;
+}
+#changelist-filter summary::-webkit-details-marker { display: none !important; }
+#changelist-filter summary::after { content: " ▾"; color: #ffd76a !important; }
+#changelist-filter details,
+#changelist-filter details > div,
+#changelist-filter ul { background: #f8f1e2 !important; }
