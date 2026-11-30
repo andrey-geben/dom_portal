@@ -1,0 +1,40 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 560" width="360" height="560">
+  <g opacity=".48">
+    <!-- Прибор проверки электроэнергии -->
+    <g transform="translate(196 24) rotate(6)">
+      <rect x="0" y="0" width="132" height="184" rx="14" fill="#1c1713"/>
+      <rect x="14" y="16" width="104" height="62" rx="6" fill="#f2e9d8"/>
+      <path d="M26 48 h20 v-16 l16 30 v-22 l18 8" fill="none" stroke="#8f1d1d" stroke-width="4.5"/>
+      <circle cx="66" cy="128" r="27" fill="none" stroke="#f2e9d8" stroke-width="7"/>
+      <path d="M66 128 L66 108" stroke="#f2e9d8" stroke-width="5"/>
+      <path d="M16 184 C-6 216 -20 230 -30 252" fill="none" stroke="#8f1d1d" stroke-width="6"/>
+      <path d="M116 184 C138 216 152 230 162 252" fill="none" stroke="#1c1713" stroke-width="6"/>
+      <circle cx="-32" cy="255" r="6" fill="#8f1d1d"/>
+      <circle cx="164" cy="255" r="6" fill="#1c1713"/>
+    </g>
+
+    <!-- Разводной ключ -->
+    <g transform="translate(16 268) rotate(-16)">
+      <rect x="42" y="-12" width="196" height="24" rx="12" fill="#8f1d1d"/>
+      <path d="M42 -31 L80 -31 L90 -12 L90 12 L80 31 L42 31 L24 12 L24 -12 Z" fill="#6b6157"/>
+      <path d="M0 -27 L28 -27 L28 -8 L8 -8 L8 8 L28 8 L28 27 L0 27 Z" fill="#6b6157"/>
+      <rect x="236" y="-14" width="22" height="28" rx="5" fill="#8f1d1d"/>
+    </g>
+
+    <!-- Газовый ключ -->
+    <g transform="translate(4 392) rotate(9)">
+      <rect x="0" y="-11" width="214" height="22" rx="10" fill="#1c1713"/>
+      <path d="M-6 -33 L40 -33 L40 -15 L5 -15 L5 -5 L40 -5 L40 15 L-6 15 Z" fill="#6b6157"/>
+      <path d="M40 -26 L64 -18 L64 -8 L40 -8 Z" fill="#6b6157"/>
+      <path d="M64 -18 L76 -15" stroke="#6b6157" stroke-width="3.5"/>
+    </g>
+
+    <!-- Отвёртка -->
+    <g transform="translate(12 486) rotate(-7)">
+      <rect x="0" y="-16" width="110" height="32" rx="15" fill="#8f1d1d"/>
+      <rect x="16" y="-12" width="78" height="5" rx="2.5" fill="#fff" opacity=".18"/>
+      <rect x="110" y="-5" width="122" height="10" fill="#6b6157"/>
+      <path d="M232 -8 L252 0 L232 8 Z" fill="#6b6157"/>
+    </g>
+  </g>
+</svg>

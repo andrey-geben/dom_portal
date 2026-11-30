@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --navy: #0f2740;
   --navy-2: #16324f;
   --accent: #2f6fed;
@@ -526,9 +526,10 @@ body {
   background-image:
     linear-gradient(rgba(242, 233, 216, .62), rgba(242, 233, 216, .62)),
     radial-gradient(circle at 15% 10%, rgba(165, 28, 28, .05), transparent 55%),
-    url("../img/bg-engineering.svg");
-  background-size: auto, auto, cover;
-  background-position: center center;
+    url("../img/bg-engineering.svg"),
+    url("../img/bg-tools.svg");
+  background-size: auto, auto, cover, 300px auto;
+  background-position: center, center, center, left bottom;
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
