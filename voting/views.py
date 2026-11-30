@@ -201,6 +201,18 @@ def my_vote(request, pk):
         messages.error(request, "Голосование закрыто или ещё не началось.")
         return redirect("my_meetings")
 
+    remote = meeting.form in (Meeting.Form.ABSENTEE, Meeting.Form.VIDEO)
+    if remote:
+        verified = Ownership.objects.filter(
+            person=person, premise__house=meeting.house, is_owner=True, is_verified=True
+        ).exists()
+        if not verified:
+            messages.warning(
+                request,
+                "Для заочного и дистанционного участия подтвердите право собственности документом.",
+            )
+            return redirect("my_ownership")
+
     if request.method == "POST":
         if not person.esia_id:
             messages.error(request, "Для голосования привяжите ЕСИА в кабинете.")

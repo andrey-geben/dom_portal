@@ -20,7 +20,7 @@ class VotingTests(TestCase):
             full_name="Собственников С. С.", phone="+7 900 000-04-01",
             phone_normalized="+79000000401", user=self.owner_user, esia_id="11122233344",
         )
-        Ownership.objects.create(premise=self.premise, person=self.owner, share=1)
+        Ownership.objects.create(premise=self.premise, person=self.owner, share=1, is_verified=True)
 
         self.staff = get_user_model().objects.create_user(
             username="oss_staff", password="x", is_staff=True
@@ -32,6 +32,26 @@ class VotingTests(TestCase):
             protocol_number="", protocol_date=None,
         )
         self.item = AgendaItem.objects.create(meeting=self.meeting, order=1, title="Утвердить совет дома")
+
+    def test_remote_requires_verified_ownership(self):
+        Ownership.objects.filter(person=self.owner).update(is_verified=False)
+        self.client.force_login(self.owner_user)
+
+        self.client.post(reverse("my_vote", args=[self.meeting.pk]), {f"item_{self.item.pk}": "for"})
+
+        self.assertFalse(self.meeting.votes.exists())
+
+    def test_video_meeting_shows_link(self):
+        self.meeting.form = Meeting.Form.VIDEO
+        self.meeting.video_url = "https://telemost.yandex.ru/j/123"
+        self.meeting.video_note = "Подключение в 19:00"
+        self.meeting.save()
+
+        self.client.force_login(self.owner_user)
+        response = self.client.get(reverse("my_vote", args=[self.meeting.pk]))
+
+        self.assertContains(response, "Видеоконференция")
+        self.assertContains(response, "telemost.yandex.ru")
 
     def test_owner_votes(self):
         self.client.force_login(self.owner_user)

@@ -811,3 +811,68 @@ class OcrFramesTests(TestCase):
         result = recognize_many([])
         self.assertEqual(result["digits"], "")
         self.assertEqual(result["frames"], 0)
+
+
+class OwnershipProofTests(TestCase):
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        from django.test import override_settings
+
+        self.house = House.objects.create(address="ул. Садовая, 52")
+        self.premise = Premise.objects.create(house=self.house, number="7", area=50)
+        self.user = get_user_model().objects.create_user(username="+79000000701")
+        self.person = Person.objects.create(
+            full_name="Правов П. П.", phone="+7 900 000-07-01", user=self.user
+        )
+        self.ownership = Ownership.objects.create(premise=self.premise, person=self.person)
+        self.staff = get_user_model().objects.create_user(username="proof_staff", is_staff=True)
+        self.media = tempfile.mkdtemp()
+        self.override = override_settings(MEDIA_ROOT=self.media)
+        self.override.enable()
+        self._shutil = shutil
+
+    def tearDown(self):
+        self.override.disable()
+        self._shutil.rmtree(self.media, ignore_errors=True)
+
+    def test_upload_and_approve_sets_verified(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from core.models import OwnershipProof
+
+        self.client.force_login(self.user)
+        self.client.post(
+            "/my/ownership/",
+            {"premise": self.premise.pk, "number": "ЕГРН-1",
+             "document": SimpleUploadedFile("egrn.pdf", b"%PDF-1.4 test", content_type="application/pdf")},
+        )
+
+        proof = OwnershipProof.objects.get()
+        self.assertEqual(proof.status, OwnershipProof.Status.PENDING)
+
+        self.client.force_login(self.staff)
+        self.client.post("/desk/proofs/", {"id": proof.pk, "action": "approve"})
+
+        self.ownership.refresh_from_db()
+        self.assertTrue(self.ownership.is_verified)
+        proof.refresh_from_db()
+        self.assertEqual(proof.status, OwnershipProof.Status.APPROVED)
+
+    def test_reject_keeps_unverified(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from core.models import OwnershipProof
+
+        self.client.force_login(self.user)
+        self.client.post(
+            "/my/ownership/",
+            {"premise": self.premise.pk,
+             "document": SimpleUploadedFile("scan.jpg", b"data" * 50, content_type="image/jpeg")},
+        )
+        proof = OwnershipProof.objects.get()
+
+        self.client.force_login(self.staff)
+        self.client.post("/desk/proofs/", {"id": proof.pk, "action": "reject", "comment": "Нечитаемо"})
+
+        self.ownership.refresh_from_db()
+        self.assertFalse(self.ownership.is_verified)

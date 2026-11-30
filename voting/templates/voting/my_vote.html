@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
 {% block title %}Голосование: {{ meeting.title }}{% endblock %}
 
@@ -17,7 +17,15 @@
   {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
 {% endif %}
 
-{% if not person.esia_id %}
+'{% if meeting.video_url %}
+  <section class="hint-card">
+    <b>Видеоконференция.</b>
+    {{ meeting.get_form_display }}. Подключение: <a href="{{ meeting.video_url }}" target="_blank" rel="noopener">{{ meeting.video_url }}</a>
+    {% if meeting.video_note %}<div class="muted">{{ meeting.video_note }}</div>{% endif %}
+  </section>
+{% endif %}
+
+{% if not person.esia_id %}'
   <section class="hint-card warning">
     <b>Нужна привязка ЕСИА.</b> Для юридически значимого голосования привяжите Госуслуги в кабинете.
     <a class="btn btn-small" href="{% url 'my_esia_link' %}">Привязать ЕСИА</a>
@@ -26,15 +34,15 @@
 
 <form method="post" class="stack-form">
   {% csrf_token %}
-  {% for item in items %}
+  {% for row in items %}
     <section class="card">
-      <h2>{{ item.order }}. {{ item.title }}</h2>
-      {% if item.description %}<p class="muted">{{ item.description }}</p>{% endif %}
+      <h2>{{ row.item.order }}. {{ row.item.title }}</h2>
+      {% if row.item.description %}<p class="muted">{{ row.item.description }}</p>{% endif %}
       <div class="vote-options">
         {% for value, label in choices %}
           <label class="vote-option">
-            <input type="radio" name="item_{{ item.pk }}" value="{{ value }}"
-                   {% if votes|default:'' and votes|length and votes|get_item:item.pk and votes|get_item:item.pk.choice == value %}checked{% endif %}>
+            <input type="radio" name="item_{{ row.item.pk }}" value="{{ value }}"
+                   {% if row.choice == value %}checked{% endif %}>
             {{ label }}
           </label>
         {% endfor %}

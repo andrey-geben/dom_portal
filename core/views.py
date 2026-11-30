@@ -25,6 +25,8 @@ from core.models import (
     AuditEvent,
     ConsentRecord,
     House,
+    OwnershipProof,
+    Ownership,
     Person,
     PortalSettings,
     Premise,
@@ -726,3 +728,78 @@ def api_ocr_frames(request):
         return JsonResponse({"ok": False, "error": f"Ошибка распознавания: {exc}"}, status=500)
 
     return JsonResponse({"ok": True, **result})
+
+
+@login_required
+def my_ownership(request):
+    """Подтверждение права собственности: загрузка выписки ЕГРН."""
+    person = getattr(request.user, "person", None)
+    if person is None:
+        messages.error(request, "Учётная запись не связана с карточкой жителя.")
+        return redirect("my_meters")
+
+    ownerships = Ownership.objects.filter(person=person).select_related("premise")
+    proofs = OwnershipProof.objects.filter(person=person).select_related("premise")
+
+    if request.method == "POST":
+        premise_id = request.POST.get("premise")
+        upload = request.FILES.get("document")
+        ownership = ownerships.filter(premise_id=premise_id).first()
+        if ownership is None:
+            messages.error(request, "Выберите помещение из списка.")
+        elif upload is None:
+            messages.error(request, "Приложите документ: выписку ЕГРН или иной документ о праве.")
+        elif upload.size > 10 * 1024 * 1024:
+            messages.error(request, "Файл больше 10 МБ.")
+        else:
+            proof = OwnershipProof.objects.create(
+                person=person,
+                premise=ownership.premise,
+                document=upload,
+                number=(request.POST.get("number") or "")[:80],
+            )
+            log(request, "create", proof, note="Загружено подтверждение права собственности")
+            messages.success(request, "Документ отправлен на проверку правлению.")
+            return redirect("my_ownership")
+
+    return render(
+        request,
+        "core/my_ownership.html",
+        {"person": person, "ownerships": ownerships, "proofs": proofs, "house": House.objects.first()},
+    )
+
+
+@desk_required
+def desk_proofs(request):
+    """Проверка подтверждений права собственности."""
+    if request.method == "POST":
+        proof = get_object_or_404(OwnershipProof, pk=request.POST.get("id"))
+        action = request.POST.get("action")
+
+        if action == "approve":
+            proof.status = OwnershipProof.Status.APPROVED
+            proof.reviewed_by = request.user
+            proof.reviewed_at = timezone.now()
+            proof.comment = ""
+            proof.save(update_fields=["status", "reviewed_by", "reviewed_at", "comment"])
+
+            Ownership.objects.filter(person=proof.person, premise=proof.premise).update(
+                is_verified=True, verified_at=timezone.now()
+            )
+            log(request, "update", proof, note="Право собственности подтверждено")
+            messages.success(request, "Право собственности подтверждено.")
+        elif action == "reject":
+            proof.status = OwnershipProof.Status.REJECTED
+            proof.reviewed_by = request.user
+            proof.reviewed_at = timezone.now()
+            proof.comment = (request.POST.get("comment") or "")[:200]
+            proof.save(update_fields=["status", "reviewed_by", "reviewed_at", "comment"])
+            messages.warning(request, "Подтверждение отклонено.")
+        return redirect("desk_proofs")
+
+    proofs = OwnershipProof.objects.select_related("person", "premise").order_by("-uploaded_at")
+    return render(
+        request,
+        "core/desk_proofs.html",
+        {"proofs": proofs, "pending": proofs.filter(status=OwnershipProof.Status.PENDING).count()},
+    )

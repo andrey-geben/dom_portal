@@ -307,6 +307,11 @@ class Ownership(models.Model):
     person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="ownerships", verbose_name="человек")
     share = models.DecimalField("доля", max_digits=6, decimal_places=4, default=1)
     is_owner = models.BooleanField("собственник", default=True)
+    is_verified = models.BooleanField(
+        "право подтверждено", default=False,
+        help_text="Подтверждается выпиской ЕГРН или правлением — нужно для заочного голосования.",
+    )
+    verified_at = models.DateTimeField("подтверждено", null=True, blank=True)
     date_from = models.DateField("с", default=date.today)
     date_to = models.DateField("по", null=True, blank=True)
 
@@ -571,3 +576,38 @@ class EsiaSettings(models.Model):
         if self.mock_mode:
             return True
         return bool(self.client_id and self.client_secret and self.redirect_uri)
+
+
+class OwnershipProof(models.Model):
+    """Документ, подтверждающий право собственности (выписка ЕГРН или иной)."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "На проверке"
+        APPROVED = "approved", "Подтверждено"
+        REJECTED = "rejected", "Отклонено"
+
+    person = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name="ownership_proofs", verbose_name="собственник"
+    )
+    premise = models.ForeignKey(
+        Premise, on_delete=models.CASCADE, related_name="ownership_proofs", verbose_name="помещение"
+    )
+    document = models.FileField("документ", upload_to="ownership/%Y/%m/")
+    number = models.CharField("номер выписки", max_length=80, blank=True)
+    issued_at = models.DateField("дата выписки", null=True, blank=True)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    comment = models.CharField("причина отказа", max_length=200, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="ownership_proofs_reviewed", verbose_name="проверил",
+    )
+    reviewed_at = models.DateTimeField("проверено", null=True, blank=True)
+    uploaded_at = models.DateTimeField("загружено", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "подтверждение права собственности"
+        verbose_name_plural = "подтверждения права собственности"
+        ordering = ["-uploaded_at"]
+
+    def __str__(self) -> str:
+        return f"{self.premise} · {self.person} · {self.get_status_display()}"
