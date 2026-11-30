@@ -353,3 +353,44 @@ table thead th,
 #changelist-filter details,
 #changelist-filter details > div,
 #changelist-filter ul { background: #f8f1e2 !important; }
+
+/* Страница приложения: таблица моделей */
+#content-main .module,
+.module {
+  background: #fffdf7 !important;
+  border: 2px solid #1c1713 !important;
+}
+#content-main .module caption,
+.module caption,
+.module h2 {
+  background: #8f1d1d !important;
+  color: #f8f1e2 !important;
+}
+#content-main .module table,
+#content-main .module table td,
+#content-main .module table th,
+.module table td,
+.module table th {
+  background: #fffdf7 !important;
+  color: #1c1713 !important;
+  border-color: #e3d6bb !important;
+}
+#content-main .module table tr:hover td,
+.module table tr:hover td {
+  background: #f4ead5 !important;
+}
+#content-main .module table td a,
+#content-main .module table td a:link,
+#content-main .module table td a:visited,
+.module table td a {
+  color: #8f1d1d !important;
+}
+#content-main .module table td a.addlink,
+#content-main .module table td a.changelink,
+.module table td a.addlink,
+.module table td a.changelink {
+  color: #8f1d1d !important;
+}
+#content-main .module table td:last-child {
+  background: #f8f1e2 !important;
+}
