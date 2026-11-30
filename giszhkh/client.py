@@ -300,3 +300,89 @@ def _save_check(settings_obj: GisSettings, result: dict) -> None:
     settings_obj.last_check_message = message[:300]
     settings_obj.save(update_fields=["last_check_at", "last_check_ok", "last_check_message"])
     result["message"] = message
+
+
+def inspect_certificate(settings_obj: GisSettings | None = None) -> dict:
+    """Разбор сертификата УКЭП: срок, издатель, отпечаток, цепочка."""
+    from datetime import datetime, timezone as dt_timezone
+    from pathlib import Path
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+
+    settings_obj = settings_obj or GisSettings.get()
+    result = {"ok": False, "message": "", "certificates": []}
+
+    if not settings_obj.certificate:
+        result["message"] = "Файл сертификата не загружен."
+        return result
+
+    try:
+        raw = Path(settings_obj.certificate.path).read_bytes()
+    except Exception as exc:  # noqa: BLE001
+        result["message"] = f"Не удалось прочитать сертификат: {exc}"[:280]
+        return result
+
+    certs = []
+    if b"-----BEGIN" in raw:
+        import re
+
+        for block in re.findall(rb"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", raw, re.S):
+            try:
+                certs.append(x509.load_pem_x509_certificate(block))
+            except Exception:
+                continue
+    else:
+        try:
+            certs.append(x509.load_der_x509_certificate(raw))
+        except Exception as exc:  # noqa: BLE001
+            result["message"] = f"Сертификат не читается: {exc}"[:280]
+            return result
+
+    if not certs:
+        result["message"] = "В файле не найдено ни одного сертификата."
+        return result
+
+    now = datetime.now(dt_timezone.utc)
+    chain_ok = True
+    details = []
+
+    for index, cert in enumerate(certs):
+        expired = cert.not_valid_after_utc < now
+        not_yet = cert.not_valid_before_utc > now
+        fingerprint = cert.fingerprint(hashes.SHA256()).hex().upper()
+        item = {
+            "subject": cert.subject.rfc4514_string()[:200],
+            "issuer": cert.issuer.rfc4514_string()[:200],
+            "serial": format(cert.serial_number, "X")[:60],
+            "valid_from": cert.not_valid_before_utc.strftime("%d.%m.%Y"),
+            "valid_to": cert.not_valid_after_utc.strftime("%d.%m.%Y"),
+            "fingerprint": fingerprint,
+            "expired": expired,
+            "role": "корневой/промежуточный" if index < len(certs) - 1 else "подписант",
+        }
+        details.append(item)
+        if expired or not_yet:
+            chain_ok = False
+
+    # проверка подписи: каждый предыдущий выдан следующим
+    for child, parent in zip(certs, certs[1:]):
+        try:
+            child.verify_directly_issued_by(parent)
+        except Exception:
+            chain_ok = False
+
+    leaf = details[-1]
+    if leaf["expired"]:
+        result["message"] = f"Сертификат истёк {leaf['valid_to']}."
+    elif not chain_ok:
+        result["message"] = "Цепочка сертификатов не подтверждена."
+    else:
+        result["ok"] = True
+        result["message"] = (
+            f"Сертификат действителен до {leaf['valid_to']}, "
+            f"отпечаток {leaf['fingerprint'][:16]}…"
+        )
+
+    result["certificates"] = details
+    return result

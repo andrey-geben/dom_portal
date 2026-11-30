@@ -363,3 +363,71 @@ class GisCheckPageTests(TestCase):
         self.client.force_login(resident)
 
         self.assertEqual(self.client.get(reverse("desk_gis")).status_code, 302)
+
+
+class GisProfilesTests(TestCase):
+    def setUp(self):
+        from giszhkh.models import GisSettings
+
+        self.staff = get_user_model().objects.create_user(username="gis_prof", is_staff=True)
+        settings = GisSettings.get()
+        settings.is_enabled = True
+        settings.mock_mode = True
+        settings.environment = "test"
+        settings.endpoint_url = ""
+        settings.save()
+
+    def test_environment_switch(self):
+        from giszhkh.models import GisSettings
+
+        self.client.force_login(self.staff)
+        self.client.post(reverse("desk_gis_switch"))
+
+        settings = GisSettings.get()
+        self.assertEqual(settings.environment, "prod")
+        self.assertTrue(settings.endpoint_url)
+
+    def test_test_message_in_mock(self):
+        from giszhkh.models import GisMessage
+
+        self.client.force_login(self.staff)
+        self.client.post(reverse("desk_gis_test_message"))
+
+        message = GisMessage.objects.filter(object_id=0).first()
+        self.assertIsNotNone(message)
+        self.assertEqual(message.status, GisMessage.Status.SENT)
+        self.assertIn("TEST-DIAG-001", message.payload)
+
+    def test_certificate_inspection(self):
+        import datetime
+
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.x509.oid import NameOID
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from giszhkh.client import inspect_certificate
+        from giszhkh.models import GisSettings
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "portal-test")])
+        cert = (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(name)
+            .public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1))
+            .not_valid_after(datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=30))
+            .sign(key, hashes.SHA256())
+        )
+        pem = cert.public_bytes(serialization.Encoding.PEM)
+
+        settings = GisSettings.get()
+        settings.certificate.save("test.pem", SimpleUploadedFile("test.pem", pem), save=True)
+
+        info = inspect_certificate(settings)
+        self.assertTrue(info["ok"])
+        self.assertEqual(len(info["certificates"]), 1)
+        self.assertIn("portal-test", info["certificates"][0]["subject"])
