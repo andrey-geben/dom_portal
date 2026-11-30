@@ -1,4 +1,4 @@
-from django.urls import path
+﻿from django.urls import path
 
 from . import views
 
@@ -12,5 +12,6 @@ urlpatterns = [
     path("desk/meetings/<int:pk>/registry.pdf", views.registry_pdf, name="meeting_registry_pdf"),
     path("my/voting/", views.my_meetings, name="my_meetings"),
     path("my/voting/<int:pk>/", views.my_vote, name="my_vote"),
+    path("my/voting/<int:pk>/join/", views.my_meeting_join, name="my_meeting_join"),
     path("voting/<int:pk>/protocol.pdf", views.protocol_pdf, name="meeting_protocol_pdf"),
 ]

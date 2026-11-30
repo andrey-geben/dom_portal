@@ -15,7 +15,7 @@ from core.models import House, Ownership, Person
 from core.permissions import desk_required
 
 from .forms import AgendaFormSet, MeetingForm
-from .models import AgendaItem, Meeting, Vote
+from .models import AgendaItem, Meeting, MeetingAttendance, Vote
 from .pdf import build_protocol_pdf, build_registry_pdf
 
 
@@ -203,9 +203,14 @@ def my_vote(request, pk):
 
     remote = meeting.form in (Meeting.Form.ABSENTEE, Meeting.Form.VIDEO)
     if remote:
-        verified = Ownership.objects.filter(
-            person=person, premise__house=meeting.house, is_owner=True, is_verified=True
-        ).exists()
+        from core.models import ownership_is_valid
+
+        verified = any(
+            ownership_is_valid(ownership)
+            for ownership in Ownership.objects.filter(
+                person=person, premise__house=meeting.house, is_owner=True
+            )
+        )
         if not verified:
             messages.warning(
                 request,
@@ -280,3 +285,26 @@ def registry_pdf(request, pk):
     response = HttpResponse(content, content_type="application/pdf")
     response["Content-Disposition"] = f'inline; filename="registry-{meeting.pk}.pdf"'
     return response
+
+
+@login_required
+def my_meeting_join(request, pk):
+    """Отметка участия в видеоконференции."""
+    meeting = get_object_or_404(Meeting, pk=pk)
+    person = getattr(request.user, "person", None)
+    if person is None:
+        raise Http404("Собрание не найдено")
+    if meeting.form != Meeting.Form.VIDEO or not meeting.video_url:
+        messages.error(request, "Это собрание не проводится в режиме видеоконференции.")
+        return redirect("my_meetings")
+    if not meeting.is_open:
+        messages.error(request, "Голосование не активно.")
+        return redirect("my_meetings")
+
+    if request.method == "POST":
+        MeetingAttendance.objects.get_or_create(meeting=meeting, person=person)
+        log(request, "update", meeting, note="ОСС: отмечено участие в видеоконференции")
+        messages.success(request, "Участие отмечено. Ссылка на конференцию — на экране голосования.")
+        return redirect("my_vote", pk=meeting.pk)
+
+    return redirect("my_vote", pk=meeting.pk)

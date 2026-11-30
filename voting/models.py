@@ -177,3 +177,21 @@ class Vote(models.Model):
         payload = f"{self.item_id}:{self.person_id}:{self.choice}:{self.area}:{timezone.now().date()}"
         self.document_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         super().save(*args, **kwargs)
+
+
+class MeetingAttendance(models.Model):
+    """Отметка участия в видеоконференции ОСС."""
+
+    meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name="attendances", verbose_name="собрание")
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="meeting_attendances", verbose_name="участник")
+    joined_at = models.DateTimeField("подключился", auto_now_add=True)
+    confirmed = models.BooleanField("подтверждено правлением", default=False)
+    note = models.CharField("примечание", max_length=200, blank=True)
+
+    class Meta:
+        verbose_name = "участие в видеоконференции"
+        verbose_name_plural = "участие в видеоконференциях"
+        constraints = [models.UniqueConstraint(fields=["meeting", "person"], name="uniq_attendance_person")]
+
+    def __str__(self) -> str:
+        return f"{self.person} → {self.meeting}"

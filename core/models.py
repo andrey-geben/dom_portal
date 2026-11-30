@@ -312,6 +312,10 @@ class Ownership(models.Model):
         help_text="Подтверждается выпиской ЕГРН или правлением — нужно для заочного голосования.",
     )
     verified_at = models.DateTimeField("подтверждено", null=True, blank=True)
+    verified_until = models.DateField(
+        "подтверждение действует до", null=True, blank=True,
+        help_text="По умолчанию — один год с даты подтверждения.",
+    )
     date_from = models.DateField("с", default=date.today)
     date_to = models.DateField("по", null=True, blank=True)
 
@@ -596,6 +600,7 @@ class OwnershipProof(models.Model):
     number = models.CharField("номер выписки", max_length=80, blank=True)
     issued_at = models.DateField("дата выписки", null=True, blank=True)
     status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    auto_check = models.CharField("автосверка", max_length=300, blank=True)
     comment = models.CharField("причина отказа", max_length=200, blank=True)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
@@ -611,3 +616,12 @@ class OwnershipProof(models.Model):
 
     def __str__(self) -> str:
         return f"{self.premise} · {self.person} · {self.get_status_display()}"
+
+
+def ownership_is_valid(ownership) -> bool:
+    """Действительно ли подтверждение права на сегодня."""
+    if not ownership.is_verified:
+        return False
+    if ownership.verified_until and ownership.verified_until < date.today():
+        return False
+    return True

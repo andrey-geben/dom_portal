@@ -876,3 +876,24 @@ class OwnershipProofTests(TestCase):
 
         self.ownership.refresh_from_db()
         self.assertFalse(self.ownership.is_verified)
+
+    def test_approval_sets_verified_until_one_year(self):
+        from datetime import date as d
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from core.models import OwnershipProof
+
+        self.client.force_login(self.user)
+        self.client.post(
+            "/my/ownership/",
+            {"premise": self.premise.pk,
+             "document": SimpleUploadedFile("e.pdf", b"%PDF-1.4 x", content_type="application/pdf")},
+        )
+        proof = OwnershipProof.objects.get()
+        self.assertIn("Автосверка", proof.auto_check)
+
+        self.client.force_login(self.staff)
+        self.client.post("/desk/proofs/", {"id": proof.pk, "action": "approve"})
+
+        self.ownership.refresh_from_db()
+        self.assertIsNotNone(self.ownership.verified_until)
+        self.assertGreaterEqual((self.ownership.verified_until - d.today()).days, 360)

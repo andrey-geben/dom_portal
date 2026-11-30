@@ -125,3 +125,28 @@ class VotingTests(TestCase):
         draft.refresh_from_db()
         self.assertEqual(draft.status, Meeting.Status.CLOSED)
         self.assertTrue(draft.protocol_number)
+
+    def test_expired_verification_blocks_vote(self):
+        from datetime import timedelta as td
+
+        Ownership.objects.filter(person=self.owner).update(
+            is_verified=True, verified_until=timezone.localdate() - td(days=1)
+        )
+        self.client.force_login(self.owner_user)
+
+        self.client.post(reverse("my_vote", args=[self.meeting.pk]), {f"item_{self.item.pk}": "for"})
+
+        self.assertFalse(self.meeting.votes.exists())
+
+    def test_attendance_marked_once(self):
+        from voting.models import MeetingAttendance
+
+        self.meeting.form = Meeting.Form.VIDEO
+        self.meeting.video_url = "https://telemost.yandex.ru/j/1"
+        self.meeting.save()
+        self.client.force_login(self.owner_user)
+
+        self.client.post(reverse("my_meeting_join", args=[self.meeting.pk]))
+        self.client.post(reverse("my_meeting_join", args=[self.meeting.pk]))
+
+        self.assertEqual(MeetingAttendance.objects.filter(meeting=self.meeting).count(), 1)

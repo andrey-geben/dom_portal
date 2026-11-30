@@ -1,4 +1,4 @@
-﻿from datetime import date
+﻿from datetime import date, timedelta
 import base64
 import binascii
 import json
@@ -752,11 +752,21 @@ def my_ownership(request):
         elif upload.size > 10 * 1024 * 1024:
             messages.error(request, "Файл больше 10 МБ.")
         else:
+            checks = []
+            if ownership.premise.number:
+                checks.append("помещение найдено в реестре дома")
+            if (ownership.premise.area or 0) > 0:
+                checks.append("площадь помещения заполнена")
+            if person.esia_id:
+                checks.append("личность подтверждена ЕСИА")
+            else:
+                checks.append("ЕСИА не привязана — проверка только по документу")
             proof = OwnershipProof.objects.create(
                 person=person,
                 premise=ownership.premise,
                 document=upload,
                 number=(request.POST.get("number") or "")[:80],
+                auto_check=("Автосверка: " + "; ".join(checks))[:300],
             )
             log(request, "create", proof, note="Загружено подтверждение права собственности")
             messages.success(request, "Документ отправлен на проверку правлению.")
@@ -784,7 +794,9 @@ def desk_proofs(request):
             proof.save(update_fields=["status", "reviewed_by", "reviewed_at", "comment"])
 
             Ownership.objects.filter(person=proof.person, premise=proof.premise).update(
-                is_verified=True, verified_at=timezone.now()
+                is_verified=True,
+                verified_at=timezone.now(),
+                verified_until=timezone.localdate() + timedelta(days=365),
             )
             log(request, "update", proof, note="Право собственности подтверждено")
             messages.success(request, "Право собственности подтверждено.")

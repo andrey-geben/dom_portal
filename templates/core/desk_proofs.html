@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Подтверждения права собственности{% endblock %}
 
@@ -25,7 +25,8 @@
         <td>кв. {{ proof.premise.number }}</td>
         <td><a href="{{ proof.document.url }}" target="_blank" rel="noopener">открыть</a>
           {% if proof.number %}<div class="muted">{{ proof.number }}</div>{% endif %}</td>
-        <td>{{ proof.uploaded_at|date:"d.m.Y H:i" }}</td>
+        <td>{{ proof.uploaded_at|date:"d.m.Y H:i" }}
+          {% if proof.auto_check %}<div class="muted">{{ proof.auto_check }}</div>{% endif %}</td>
         <td><span class="chip chip-work">{{ proof.get_status_display }}</span>
           {% if proof.comment %}<div class="muted">{{ proof.comment }}</div>{% endif %}</td>
         <td>
