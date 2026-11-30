@@ -886,3 +886,21 @@ def desk_demo(request):
          "url": "/admin/core/consentrecord/", "note": "версия и дата"},
     ]
     return render(request, "core/desk_demo.html", {"sections": sections, "house": house})
+
+
+@desk_required
+def desk_demo_clear(request):
+    """Удаление демонстрационных данных в один клик."""
+    from core.demo import purge, registry_count
+
+    if request.method != "POST":
+        return redirect("desk_demo")
+    if not request.user.is_superuser:
+        messages.error(request, "Удалять демо-данные может только суперпользователь.")
+        return redirect("desk_demo")
+
+    deleted = purge()
+    total = sum(deleted.values())
+    log(request, "delete", None, note=f"Удалены демо-данные: объектов {total}", object_type="demo")
+    messages.success(request, f"Демо-данные удалены: объектов {total}. Осталось в реестре: {registry_count()}.")
+    return redirect("desk_demo")

@@ -1,4 +1,4 @@
-﻿from datetime import date, timedelta
+from datetime import date, timedelta
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
@@ -926,3 +926,39 @@ class DemoPanelTests(TestCase):
         call_command("seed_demo_full", verbosity=0)
         second = (Act.objects.count(), Meeting.objects.count(), Post.objects.count(), Key.objects.count())
         self.assertEqual(first, second)
+
+
+class DemoRegistryTests(TestCase):
+    def setUp(self):
+        get_user_model().objects.create_superuser("admin", "a@example.ru", "admin")
+
+    def test_seed_registers_and_purge_removes_only_demo(self):
+        from django.core.management import call_command
+        from core.demo import purge
+        from core.models import DemoRecord
+
+        call_command("seed_demo_full", verbosity=0)
+        self.assertTrue(DemoRecord.objects.exists())
+
+        admin = get_user_model().objects.get(username="admin")
+        person = getattr(admin, "person", None)
+        self.assertIsNotNone(person)
+        self.assertTrue(person.ownerships.filter(is_verified=True).exists())
+
+        House.objects.create(address="Реальный дом")
+        purge()
+
+        self.assertFalse(House.objects.filter(address="ул. Садовая, 52").exists())
+        self.assertTrue(House.objects.filter(address="Реальный дом").exists())
+        self.assertFalse(DemoRecord.objects.exists())
+
+    def test_clear_requires_superuser(self):
+        from core.models import House
+
+        house = House.objects.create(address="Дом")
+        staff = get_user_model().objects.create_user(username="demo_clear_staff", is_staff=True)
+        self.client.force_login(staff)
+
+        self.client.post("/desk/demo/clear/")
+
+        self.assertTrue(House.objects.filter(pk=house.pk).exists())

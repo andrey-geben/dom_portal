@@ -675,3 +675,22 @@ class MaxMessage(models.Model):
 
     def __str__(self) -> str:
         return f"{self.person or self.user_id}: {self.text[:40]}"
+
+
+class DemoRecord(models.Model):
+    """Объект, созданный демонстрационным набором (для удаления в один клик)."""
+
+    model_label = models.CharField("модель", max_length=80)
+    object_id = models.PositiveIntegerField("идентификатор")
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "демо-объект"
+        verbose_name_plural = "реестр демо-данных"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["model_label", "object_id"], name="uniq_demo_object")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.model_label}#{self.object_id}"

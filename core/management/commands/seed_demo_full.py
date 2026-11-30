@@ -30,7 +30,21 @@ from voting.models import AgendaItem, Meeting, MeetingAttendance, Vote
 class Command(BaseCommand):
     help = "Создаёт демонстрационные данные во всех разделах (идемпотентно)"
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--register-existing", action="store_true",
+            help="Записать в реестр уже существующие объекты (для баз, созданных до появления реестра)",
+        )
+
     def handle(self, *args, **options):
+        from core.demo import record_new, snapshot
+
+        if options.get("register_existing"):
+            recorded = record_new({label: 0 for label in snapshot()})
+            self.stdout.write(self.style.SUCCESS(f"В реестр записано объектов: {recorded}"))
+            return
+
+        before = snapshot()
         call_command("seed_demo", verbosity=0)
 
         house = House.objects.first()
@@ -182,8 +196,26 @@ class Command(BaseCommand):
             defaults={"owner": owner, "number": "А-1/2026", "can_submit_readings": True, "is_active": True},
         )
 
+        admin_person = getattr(admin, "person", None) if admin else None
+        if admin_person is None and admin is not None:
+            admin_person = Person.objects.create(
+                full_name="Администратор (демо)", phone="", user=admin
+            )
+        if admin_person is not None and premise is not None:
+            admin_person.role = Person.Role.CHAIRMAN
+            admin_person.save(update_fields=["role"])
+            Ownership.objects.get_or_create(
+                premise=premise, person=admin_person,
+                defaults={"is_owner": True},
+            )
+            Ownership.objects.filter(premise=premise, person=admin_person).update(
+                is_verified=True, verified_at=timezone.now(),
+                verified_until=timezone.localdate() + timedelta(days=365),
+            )
+
+        recorded = record_new(before)
         self.stdout.write(self.style.SUCCESS(
-            f"Демо готово: домов {House.objects.count()}, приборов {Meter.objects.count()}, "
+            f"Демо готово (записано объектов: {recorded}): домов {House.objects.count()}, приборов {Meter.objects.count()}, "
             f"актов {Act.objects.count()}, ОСС {Meeting.objects.count()}, "
             f"сообщений чата {Post.objects.count()}, ключей {Key.objects.count()}."
         ))
