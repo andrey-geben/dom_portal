@@ -34,7 +34,7 @@
   <section class="hint-card">
     <b>Видеоконференция:</b> <a href="{{ meeting.video_url }}" target="_blank" rel="noopener">{{ meeting.video_url }}</a>
     {% if meeting.video_note %}<div class="muted">{{ meeting.video_note }}</div>{% endif %}
-    <div class="muted">Участников видеоконференции: {{ meeting.attendances.count }}</div>
+    <div class="muted">Участников видеоконференции: {{ meeting.attendances.count }} · подтверждённых: {{ confirmed_attendees }}</div>
   </section>
 {% endif %}
 

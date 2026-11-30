@@ -150,3 +150,19 @@ class VotingTests(TestCase):
         self.client.post(reverse("my_meeting_join", args=[self.meeting.pk]))
 
         self.assertEqual(MeetingAttendance.objects.filter(meeting=self.meeting).count(), 1)
+
+    def test_attendance_requires_video_code(self):
+        from voting.models import MeetingAttendance
+
+        self.meeting.form = Meeting.Form.VIDEO
+        self.meeting.video_url = "https://telemost.yandex.ru/j/1"
+        self.meeting.video_code = "4821"
+        self.meeting.save()
+        self.client.force_login(self.owner_user)
+
+        self.client.post(reverse("my_meeting_join", args=[self.meeting.pk]), {"code": "0000"})
+        self.assertFalse(MeetingAttendance.objects.filter(meeting=self.meeting).exists())
+
+        self.client.post(reverse("my_meeting_join", args=[self.meeting.pk]), {"code": "4821"})
+        attendance = MeetingAttendance.objects.get(meeting=self.meeting)
+        self.assertTrue(attendance.confirmed)

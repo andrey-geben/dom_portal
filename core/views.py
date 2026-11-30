@@ -1,4 +1,4 @@
-﻿from datetime import date, timedelta
+from datetime import date, timedelta
 import base64
 import binascii
 import json
@@ -753,20 +753,43 @@ def my_ownership(request):
             messages.error(request, "Файл больше 10 МБ.")
         else:
             checks = []
+            ok = True
+
             if ownership.premise.number:
                 checks.append("помещение найдено в реестре дома")
+            else:
+                checks.append("номер помещения не указан")
+                ok = False
+
             if (ownership.premise.area or 0) > 0:
                 checks.append("площадь помещения заполнена")
+            else:
+                checks.append("площадь помещения не заполнена")
+                ok = False
+
+            if (ownership.share or 0) <= 1:
+                checks.append("доля в пределах единицы")
+            else:
+                checks.append("доля больше единицы")
+                ok = False
+
+            number = (request.POST.get("number") or "").strip()[:80]
+            if number and OwnershipProof.objects.filter(number=number).exists():
+                checks.append("выписка с таким номером уже загружалась")
+                ok = False
+
             if person.esia_id:
                 checks.append("личность подтверждена ЕСИА")
             else:
                 checks.append("ЕСИА не привязана — проверка только по документу")
+
             proof = OwnershipProof.objects.create(
                 person=person,
                 premise=ownership.premise,
                 document=upload,
-                number=(request.POST.get("number") or "")[:80],
+                number=number,
                 auto_check=("Автосверка: " + "; ".join(checks))[:300],
+                auto_check_ok=ok,
             )
             log(request, "create", proof, note="Загружено подтверждение права собственности")
             messages.success(request, "Документ отправлен на проверку правлению.")

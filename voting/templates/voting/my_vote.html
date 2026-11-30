@@ -24,6 +24,7 @@
     {% if meeting.video_note %}<div class="muted">{{ meeting.video_note }}</div>{% endif %}
     <form method="post" action="{% url 'my_meeting_join' meeting.pk %}" style="margin-top:8px">
       {% csrf_token %}
+      <input class="input input-small" name="code" placeholder="Код конференции" style="max-width:180px">
       <button class="btn btn-small" type="submit">Я участвую в видеоконференции</button>
     </form>
   </section>

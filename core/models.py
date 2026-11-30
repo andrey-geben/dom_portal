@@ -601,6 +601,7 @@ class OwnershipProof(models.Model):
     issued_at = models.DateField("дата выписки", null=True, blank=True)
     status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
     auto_check = models.CharField("автосверка", max_length=300, blank=True)
+    auto_check_ok = models.BooleanField("автосверка пройдена", default=False)
     comment = models.CharField("причина отказа", max_length=200, blank=True)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,

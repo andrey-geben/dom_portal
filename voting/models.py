@@ -1,4 +1,4 @@
-﻿"""Электронное голосование на общем собрании собственников (ОСС)."""
+"""Электронное голосование на общем собрании собственников (ОСС)."""
 from __future__ import annotations
 
 import hashlib
@@ -39,6 +39,10 @@ class Meeting(models.Model):
         help_text="Например, ссылка на комнату в МАКС, Яндекс.Телемост или Zoom.",
     )
     video_note = models.CharField("как подключиться", max_length=200, blank=True)
+    video_code = models.CharField(
+        "код конференции", max_length=8, blank=True,
+        help_text="Короткий код, который ведущий называет участникам. Нужен для строгой отметки участия.",
+    )
     protocol_number = models.CharField("номер протокола", max_length=40, blank=True)
     protocol_date = models.DateField("дата протокола", null=True, blank=True)
     decision_note = models.TextField("итоговое решение", blank=True)

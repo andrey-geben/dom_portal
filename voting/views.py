@@ -99,6 +99,7 @@ def desk_meeting(request, pk):
             "voted_weight": sum(
                 (vote.area for vote in meeting.votes.filter(is_valid=True)), Decimal("0")
             ),
+            "confirmed_attendees": meeting.attendances.filter(confirmed=True).count(),
         },
     )
 
@@ -302,7 +303,19 @@ def my_meeting_join(request, pk):
         return redirect("my_meetings")
 
     if request.method == "POST":
-        MeetingAttendance.objects.get_or_create(meeting=meeting, person=person)
+        code = (request.POST.get("code") or "").strip()
+        if meeting.video_code and code != meeting.video_code:
+            messages.error(request, "Неверный код конференции. Код называет ведущий собрания.")
+            return redirect("my_vote", pk=meeting.pk)
+
+        attendance, created = MeetingAttendance.objects.get_or_create(
+            meeting=meeting, person=person,
+            defaults={"confirmed": bool(meeting.video_code and code == meeting.video_code)},
+        )
+        if not created and meeting.video_code and not attendance.confirmed:
+            attendance.confirmed = True
+            attendance.save(update_fields=["confirmed"])
+
         log(request, "update", meeting, note="ОСС: отмечено участие в видеоконференции")
         messages.success(request, "Участие отмечено. Ссылка на конференцию — на экране голосования.")
         return redirect("my_vote", pk=meeting.pk)
